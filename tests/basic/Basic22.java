@@ -1,0 +1,1 @@
+public class Basic22 { public static void main(String[] args) { int[] a = new int[]{22, 2, 3}; int[][] m = new int[2][2]; m[1][1] = 22; String t = (a[0] > 2) ? "big" : "small"; System.out.println(a[0] + m[1][1] + t); } }

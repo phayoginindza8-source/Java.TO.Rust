@@ -1,0 +1,1 @@
+interface I20 { int val(); default int dbl() { return val() * 2; } } class Impl20 implements I20 { public int val() { return 20; } } public class Classes20 { public static void main(String[] args) { I20 x = new Impl20(); System.out.println(x.dbl()); } }

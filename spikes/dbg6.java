@@ -1,0 +1,1 @@
+public class Dbg6 { public static void main(String[] args) { int r = switch (25) { case 23, 24 -> 1; case 25 -> { int t = 25 + 1; yield t; } default -> throw new IllegalStateException("x"); }; System.out.println(r); } }

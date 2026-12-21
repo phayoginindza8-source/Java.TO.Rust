@@ -1,2 +1,15 @@
 .swarm/
 target/
+spikes/corpus-out/
+spikes/out-*/
+spikes/dbg*/
+spikes/adv-out/
+spikes/javac-out/
+spikes/od01-out/
+spikes/od01-treesitter/target/
+spikes/od01-treesitter/Cargo.lock
+spikes/examples-out/
+spikes/diff_stdout.txt
+spikes/diff_stderr.txt
+build.log
+*.log

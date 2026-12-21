@@ -1,0 +1,8 @@
+[package]
+name = "verifier"
+version = "1.0.0"
+edition.workspace = true
+
+[dependencies]
+jtr_model = { path = "../jtr_model" }
+rust_codegen = { path = "../rust_codegen" }

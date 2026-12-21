@@ -1,0 +1,1 @@
+public class Basic12 { public static void main(String[] args) { int s = 0; for (int k = 1; k <= 12; k++) { if (k % 2 == 0) continue; s += k; } while (s < 0) { s++; } do { s--; } while (s > 100); System.out.println(s); } }

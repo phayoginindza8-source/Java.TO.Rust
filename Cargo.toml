@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/jtr_model",
+    "crates/java_parser",
+    "crates/semantic",
+    "crates/java_ir",
+    "crates/compatibility",
+    "crates/compatibility/java_compat",
+    "crates/translator",
+    "crates/rust_codegen",
+    "crates/verifier",
+    "crates/cli",
+]
+default-members = [
+    "crates/jtr_model",
+    "crates/java_parser",
+    "crates/semantic",
+    "crates/java_ir",
+    "crates/compatibility",
+    "crates/translator",
+    "crates/rust_codegen",
+    "crates/verifier",
+    "crates/cli",
+]
+
+[workspace.package]
+edition = "2021"
+version = "1.0.0"
+license = "MIT"

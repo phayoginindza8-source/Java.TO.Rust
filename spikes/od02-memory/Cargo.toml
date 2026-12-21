@@ -1,0 +1,6 @@
+[package]
+name = "od02-memory-spike"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]

@@ -1,0 +1,1 @@
+interface I23 { int val(); default int dbl() { return val() * 2; } } class Impl23 implements I23 { public int val() { return 23; } } public class Classes23 { public static void main(String[] args) { I23 x = new Impl23(); System.out.println(x.dbl()); } }

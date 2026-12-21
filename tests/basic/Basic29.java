@@ -1,0 +1,1 @@
+public class Basic29 { public static void main(String[] args) { try { int y = 10 / (29 - 29); System.out.println(y); } catch (ArithmeticException e) { System.out.println("div"); } finally { System.out.println("fin"); } int z = 29; z++; ++z; z *= 2; System.out.println(z); } }

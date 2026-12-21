@@ -1,0 +1,2183 @@
+{
+    "schema":  "jtr-corpus-manifest/1",
+    "catalog_revision":  "gate0-r4-accepted",
+    "acceptance_revision":  "gate0-r4-accepted",
+    "ir_revision":  "gate0-r4-rule10",
+    "baseline_reference":  "docs/architecture/GATE-0_PROSPECTIVE_BASELINE.md",
+    "freeze_authority":  "Project Owner (DEC-03)",
+    "cases":  [
+                  {
+                      "case_id":  "Basic1",
+                      "path":  "tests/basic/Basic1.java",
+                      "sha256":  "ab12a6ec48f004c41c2d8e939c3e81621bbfb538e5f089a6b671012edb2beb15",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic2",
+                      "path":  "tests/basic/Basic2.java",
+                      "sha256":  "4a0b4e3cf6efae1fb46c1687af37e544cd028ae031efc1ab449fb4e775ed3109",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic3",
+                      "path":  "tests/basic/Basic3.java",
+                      "sha256":  "22a8ad2b3f16d5bef7d1b6025be07d2ceab3d29872dfaa2cd8e09c0ddf1fd355",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic4",
+                      "path":  "tests/basic/Basic4.java",
+                      "sha256":  "28316e9e8a49b03273be84286a9064d604cd748ae3bd4b006a1f3acffe436c79",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic5",
+                      "path":  "tests/basic/Basic5.java",
+                      "sha256":  "d7fe70584e8f125947ed0bae2465baab6f493721033c911831100acd6530b895",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic6",
+                      "path":  "tests/basic/Basic6.java",
+                      "sha256":  "45220819955b20cac7db9b5c4a86da6d9b2c06617ebaaffc99a2d3daa2f947ac",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic7",
+                      "path":  "tests/basic/Basic7.java",
+                      "sha256":  "4e9188168b6aa4dfea6bc2fd11b1b1509487cfa0d120efe3788e269e4a21f3e2",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic8",
+                      "path":  "tests/basic/Basic8.java",
+                      "sha256":  "d47a27ea2b43b9475c53893bcbc1de3349c7ae158184915b75056d8270e0b633",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic9",
+                      "path":  "tests/basic/Basic9.java",
+                      "sha256":  "b1535fb5faa8d9782d9bb68c766d6a6067e6a91ec42611c0f9050e1336f13466",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic10",
+                      "path":  "tests/basic/Basic10.java",
+                      "sha256":  "ea4fed6d23585b54a5114fef9c2cf1387fc9e1368817866c56b7bb4d1844ddc5",
+                      "feature_ids":  [
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic11",
+                      "path":  "tests/basic/Basic11.java",
+                      "sha256":  "ec7758467bf7a01e22bf079378c35304d6f75243f0e46ba5fa5be388e421d6a3",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic12",
+                      "path":  "tests/basic/Basic12.java",
+                      "sha256":  "186c5b6ce50f986f0323244c870b49a59f4b04be32074416b29708192f53bca7",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic13",
+                      "path":  "tests/basic/Basic13.java",
+                      "sha256":  "dabd27fd791a68560b22784c27e954d81d5b977eee1813ef61a88a2259e6d438",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic14",
+                      "path":  "tests/basic/Basic14.java",
+                      "sha256":  "dea4baa2ae085341cd47f8031f451a384acb246ed3890606a4565167f8da2f36",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic15",
+                      "path":  "tests/basic/Basic15.java",
+                      "sha256":  "864b9fe6d002439667cd71b25173ad1f5da0dad92157d11db7400492e57cf8ce",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic16",
+                      "path":  "tests/basic/Basic16.java",
+                      "sha256":  "6bedc490f4c41dbd450c5346fee918d8f3ba160d4df2e8f367d3ade80302cff6",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic17",
+                      "path":  "tests/basic/Basic17.java",
+                      "sha256":  "5a67402dcdc32698644b1292dc25e84956db61083dd30b6ab316f1ff45b34f20",
+                      "feature_ids":  [
+                                          "L-10",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-10",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic18",
+                      "path":  "tests/basic/Basic18.java",
+                      "sha256":  "8d38e21376f2ce595c269f76cea95f869fa415ba68e72f49ffc035a4adf759e1",
+                      "feature_ids":  [
+                                          "L-10",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-10",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic19",
+                      "path":  "tests/basic/Basic19.java",
+                      "sha256":  "7c35cd5c051f3cc3bb15c1daf5ead771d03292c58f5567609dc1560258007484",
+                      "feature_ids":  [
+                                          "L-10",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-10",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic20",
+                      "path":  "tests/basic/Basic20.java",
+                      "sha256":  "553e3c87d4441a2c1638d9850f7634d4e316291ff739351edad892b367d28c79",
+                      "feature_ids":  [
+                                          "L-10",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-10",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic21",
+                      "path":  "tests/basic/Basic21.java",
+                      "sha256":  "71edb54100617bcdccd2c1cf2772153d2356c26a5a750162dececf0618aa4e85",
+                      "feature_ids":  [
+                                          "L-10",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-10",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic22",
+                      "path":  "tests/basic/Basic22.java",
+                      "sha256":  "8946865781110ec465bfe50137f713b272dc8547113f3640b70d87bacec4c68c",
+                      "feature_ids":  [
+                                          "L-10",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-10",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic23",
+                      "path":  "tests/basic/Basic23.java",
+                      "sha256":  "1246fc194a4e81c8dcda946fbecaf4ab5a0329f64fd9f92846d7889b2074e1fa",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic24",
+                      "path":  "tests/basic/Basic24.java",
+                      "sha256":  "cc203056e641c7c9f2ae3be0b00fa0f3831887012dd6a03a63f98e08eda68c00",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic25",
+                      "path":  "tests/basic/Basic25.java",
+                      "sha256":  "d5939f96bdb843c3e9a15d347621fd134f3435405b9c173c8f08adc6a922e50d",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic26",
+                      "path":  "tests/basic/Basic26.java",
+                      "sha256":  "c309a7b7732e19d79c17eaf58696db34d498d36d0754533c49478100d970c534",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic27",
+                      "path":  "tests/basic/Basic27.java",
+                      "sha256":  "2c60c9b63dee112c48098054304defae3bfd52814249cd4c921727af8e739840",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic28",
+                      "path":  "tests/basic/Basic28.java",
+                      "sha256":  "9b40e524e0be3fb5a93eeac94b0785dfdc037fac0a80ad4abf02ae26e9f1bda3",
+                      "feature_ids":  [
+                                          "L-07"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-07"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic29",
+                      "path":  "tests/basic/Basic29.java",
+                      "sha256":  "fd2c6ded013f5dc65f425a4944697575fd85c925085602de596cc9857a01c32b",
+                      "feature_ids":  [
+                                          "L-08",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-08",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic30",
+                      "path":  "tests/basic/Basic30.java",
+                      "sha256":  "30c67de3409da016fc1545e6c33c517cc3889f2a4af985c2c85943a9cdd70592",
+                      "feature_ids":  [
+                                          "L-08",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-08",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic31",
+                      "path":  "tests/basic/Basic31.java",
+                      "sha256":  "5be7ab9d8d1976a7dd7ecc89e02647f6b0237d4401d1b733b2d7157ad2729829",
+                      "feature_ids":  [
+                                          "L-08",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-08",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic32",
+                      "path":  "tests/basic/Basic32.java",
+                      "sha256":  "ca799c6e51643f244ea65214bbbc79e42545c954828d25d8fefc97eb05ce9926",
+                      "feature_ids":  [
+                                          "L-08",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-08",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic33",
+                      "path":  "tests/basic/Basic33.java",
+                      "sha256":  "8dd5f566bbbf6ecef4a3ab51cfeae77682d82b80c62f599a5d63c071f8fb2433",
+                      "feature_ids":  [
+                                          "L-08",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-08",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic34",
+                      "path":  "tests/basic/Basic34.java",
+                      "sha256":  "014186366759f02fc07d7abdfc95372c3a3564a7899ba96a4c549f9a7f991517",
+                      "feature_ids":  [
+                                          "L-08",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-08",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic35",
+                      "path":  "tests/basic/Basic35.java",
+                      "sha256":  "82bd17293d27f6717d1b49f94690f062341e4a9454354d477d81b53ca924aa6c",
+                      "feature_ids":  [
+                                          "L-09",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-09",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic36",
+                      "path":  "tests/basic/Basic36.java",
+                      "sha256":  "1382681a7c73ad14a781fb4cc43febbd0f47f09f656aa990d87950bdeff86e18",
+                      "feature_ids":  [
+                                          "L-09",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-09",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic37",
+                      "path":  "tests/basic/Basic37.java",
+                      "sha256":  "c71d6acb6ea98649dffcadcee6f744c0298318fb211c2f1bdcf44c7b0abcff30",
+                      "feature_ids":  [
+                                          "L-09",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-09",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic38",
+                      "path":  "tests/basic/Basic38.java",
+                      "sha256":  "e3c8eaff19fb8b4e6cf516e63de58165d7a7f17337face8baf169038a5709d37",
+                      "feature_ids":  [
+                                          "L-09",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-09",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic39",
+                      "path":  "tests/basic/Basic39.java",
+                      "sha256":  "c464695f144a122e5cefd8797cb2a92af1cea47e718edbf8a524a9fd0ee3b0e5",
+                      "feature_ids":  [
+                                          "L-09",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-09",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Basic40",
+                      "path":  "tests/basic/Basic40.java",
+                      "sha256":  "6314e42d719304c315babef76949b2691687135ab5086836e92c2294e341703b",
+                      "feature_ids":  [
+                                          "L-09",
+                                          "L-06"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-09",
+                                            "L-06"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes1",
+                      "path":  "tests/classes/Classes1.java",
+                      "sha256":  "6be905b90e8ed326807cbefb970bbced2c3492cab0146aaefaca57bb1b034074",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes2",
+                      "path":  "tests/classes/Classes2.java",
+                      "sha256":  "5fc901a3f2500d2c98edaf0e35c5b3707091570f5873abd7c97c78c6ef7354b1",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes3",
+                      "path":  "tests/classes/Classes3.java",
+                      "sha256":  "98568020e2969e8d02c5971e1f4a1104e4c677fccdbf05cc658d9cda1fa5935b",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes4",
+                      "path":  "tests/classes/Classes4.java",
+                      "sha256":  "53841babcb08d17dad756c88d3c1e1dfb7483a0b12d73a4b2baf7f5f66e0f99c",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes5",
+                      "path":  "tests/classes/Classes5.java",
+                      "sha256":  "1113988bad716f5ac3fb53604bf9ffd5a270aa3c405de96c76b0935bc1ebd589",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes6",
+                      "path":  "tests/classes/Classes6.java",
+                      "sha256":  "dadf0e8b34a995f59df3fac23e1fb9e4cc3f09aec840f3467598c83cb6651e17",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes7",
+                      "path":  "tests/classes/Classes7.java",
+                      "sha256":  "281dd56792a56adbf278c01ad1852dac45b4634929bf25917db25ec2fee594f5",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes8",
+                      "path":  "tests/classes/Classes8.java",
+                      "sha256":  "04b63991feae374386bb27bbc70677b31e3c0423ace8e8d4a89b5a8b81501105",
+                      "feature_ids":  [
+                                          "L-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes9",
+                      "path":  "tests/classes/Classes9.java",
+                      "sha256":  "23cafcbe3789cf46a660159f7fc1cb15e11cd626a3ef2adf2ac2b3e69dbc0487",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes10",
+                      "path":  "tests/classes/Classes10.java",
+                      "sha256":  "9c9bd254bac1b626fc308dd4c21fccaca5ccc0eabd1dbf3391611aa404076e50",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes11",
+                      "path":  "tests/classes/Classes11.java",
+                      "sha256":  "0f325094c236a376cece015d94415833180a3a4cdc2f1bc5190afcee3334fd2f",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes12",
+                      "path":  "tests/classes/Classes12.java",
+                      "sha256":  "2d14f4b2605c6f9436bf7bb5b053b2387a9ff47d38ef3506d9fa3732d570d0a9",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes13",
+                      "path":  "tests/classes/Classes13.java",
+                      "sha256":  "d354e1d6949f07f0733b8274837e8b2ac6559e53330a794e2e33f0b1051f87cd",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes14",
+                      "path":  "tests/classes/Classes14.java",
+                      "sha256":  "b512f38c4f8482d5d5b0322eede18bb56409fc057226a1be609115d45e3e3403",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes15",
+                      "path":  "tests/classes/Classes15.java",
+                      "sha256":  "3256f1e1fae581ad445a94de03843bf4f066cf956996e7cc8f7c222fb034f3c8",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes16",
+                      "path":  "tests/classes/Classes16.java",
+                      "sha256":  "78d14ba2f877b7672c7093fb0e2bde94826f2117c520dc470bce703763417363",
+                      "feature_ids":  [
+                                          "L-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes17",
+                      "path":  "tests/classes/Classes17.java",
+                      "sha256":  "54875370560db94a82598b13181c1dfd78bfa4a23ddf98f060028c3822713a3e",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes18",
+                      "path":  "tests/classes/Classes18.java",
+                      "sha256":  "3edd92c36f22b79082bd3c8c8cf99b1e7344e44e8eb45718d9ea0d5c252868c1",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes19",
+                      "path":  "tests/classes/Classes19.java",
+                      "sha256":  "6aafddbb4199214a1dca38fd15c753a40149c2a383964167cdeb6b464ad20d04",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes20",
+                      "path":  "tests/classes/Classes20.java",
+                      "sha256":  "a7340859095a1029c7fa3c39b7e79f4b20248ca07c178ec8a21e8e4e49d6c7ec",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes21",
+                      "path":  "tests/classes/Classes21.java",
+                      "sha256":  "8b8029c15f3b758bbb0dade95177543f2d36b7b52fca358b6480d7a4386c6cb2",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes22",
+                      "path":  "tests/classes/Classes22.java",
+                      "sha256":  "2fcf08e5a6015706d7956181a3d70f1f3c1e4f177792da5b9e104aaec1c0222a",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes23",
+                      "path":  "tests/classes/Classes23.java",
+                      "sha256":  "21a7e626eddf20564d1324fef96c7867d1103e324c3590b3ccd28a28b81916dc",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes24",
+                      "path":  "tests/classes/Classes24.java",
+                      "sha256":  "8627568d1f46ee057a61e704ebde2949e50b2ac5b5777f6fe6a06abc702d20d9",
+                      "feature_ids":  [
+                                          "L-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes25",
+                      "path":  "tests/classes/Classes25.java",
+                      "sha256":  "8c8643225a5cd2e08bdc1dc733a318c27fdf721dd397680720f7b0a1eac37c72",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes26",
+                      "path":  "tests/classes/Classes26.java",
+                      "sha256":  "89864338df6586a1e6b7bb21995dfd242e7e93edaf39b001d10a42f60b75b450",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes27",
+                      "path":  "tests/classes/Classes27.java",
+                      "sha256":  "a21e24fc5486d8ee103ea73a5257cc72809b29e4214eadae19c8ccef80063809",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes28",
+                      "path":  "tests/classes/Classes28.java",
+                      "sha256":  "ec51522a15721d88f7e310156110d592608216c51af806f90cd87300fb4a22c8",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes29",
+                      "path":  "tests/classes/Classes29.java",
+                      "sha256":  "04a195d7ca11d768413737cdae4dcba0b5f5af40b10b68ff759aafa78474908d",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes30",
+                      "path":  "tests/classes/Classes30.java",
+                      "sha256":  "85669f9a5d29f079ff9947e2d68385c899210c8b968c5816a106949430c47d33",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes31",
+                      "path":  "tests/classes/Classes31.java",
+                      "sha256":  "0dbfbd180fb869620c0db9e6cf3667f107e89ff681689590185e54613db22464",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes32",
+                      "path":  "tests/classes/Classes32.java",
+                      "sha256":  "f2d8a3d80a0f1c93882e9ca33cb18aa6c1f439aa61c24fab28fb4276803b5408",
+                      "feature_ids":  [
+                                          "L-05",
+                                          "L-04"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-05",
+                                            "L-04"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes33",
+                      "path":  "tests/classes/Classes33.java",
+                      "sha256":  "c1231e1b2eb78311849a102c15835951973cc7edf7553ab06bc89b2289030a39",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes34",
+                      "path":  "tests/classes/Classes34.java",
+                      "sha256":  "c55937007f0421d6cfada16b0676f6baa4f8da5cd2a8c27a6a1f1be86826dc64",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes35",
+                      "path":  "tests/classes/Classes35.java",
+                      "sha256":  "b4feb66f9f2680ce20236c07974244ffd7e845903eb79ba26c666397d4e09402",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes36",
+                      "path":  "tests/classes/Classes36.java",
+                      "sha256":  "7aaae6e2597482a54eec17bf4add020076d00110c390b707b4eea00d2bc02788",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes37",
+                      "path":  "tests/classes/Classes37.java",
+                      "sha256":  "d52b7e8e04dcef7ca5f943050c062957c372992216f86df2fe7fe32611937765",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes38",
+                      "path":  "tests/classes/Classes38.java",
+                      "sha256":  "c2c02bd750c67255899e45eea14a5ecac876bd7ec662feec989493a065de5b18",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes39",
+                      "path":  "tests/classes/Classes39.java",
+                      "sha256":  "682e81b90700668f71feb54f07d779d94946f6b104c75f8fd20279581ae3aae1",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Classes40",
+                      "path":  "tests/classes/Classes40.java",
+                      "sha256":  "623503587658e3959ebafe5cd06f4ef757daac25697b4aa0e0cdea05c526b78a",
+                      "feature_ids":  [
+                                          "L-03",
+                                          "L-11"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "L-03",
+                                            "L-11"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll1",
+                      "path":  "tests/collections/Coll1.java",
+                      "sha256":  "d26b9a41c58d2b07c08d59c79afa347b9ea107b431a9eb7963855c5423683d04",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll2",
+                      "path":  "tests/collections/Coll2.java",
+                      "sha256":  "5d95a6904bedda33d3ff441a39c150fdf11294a475af06be609b50b079ecb622",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll3",
+                      "path":  "tests/collections/Coll3.java",
+                      "sha256":  "135695288e617b956c228ebb627ea1d7ddef3459b630cffb65a8417d9b1e272d",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll4",
+                      "path":  "tests/collections/Coll4.java",
+                      "sha256":  "13f0b1f9d1e7924d87a5cec00afb17cee933132f50a8c262c4e830bc4bca75bf",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll5",
+                      "path":  "tests/collections/Coll5.java",
+                      "sha256":  "d3269f8e53174dcc1b79f8d8050734a5e15549613790698aaad332cbabd35e3c",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll6",
+                      "path":  "tests/collections/Coll6.java",
+                      "sha256":  "7c3b09239702e73b2916eef767d89c919136bd8fe16659e0b0f11d93667d2a33",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll7",
+                      "path":  "tests/collections/Coll7.java",
+                      "sha256":  "074f5f31a342f8662cfbc6fb0ca74bc7f294df0539bfe4028627ed364d1625c2",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll8",
+                      "path":  "tests/collections/Coll8.java",
+                      "sha256":  "6e9425ff0f109e6c1fa76655dba2f12df176baee2e9fe3227901b50d8d0e3909",
+                      "feature_ids":  [
+                                          "S-04",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-04",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll9",
+                      "path":  "tests/collections/Coll9.java",
+                      "sha256":  "c34e6ac9c1a351470fe03abbe68eadf14d75cbf8545038e673d59d8a09ba5773",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll10",
+                      "path":  "tests/collections/Coll10.java",
+                      "sha256":  "2af6a015759540c47568a8e6223fb01de378903f3037b1ea7e721e5b57293f30",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll11",
+                      "path":  "tests/collections/Coll11.java",
+                      "sha256":  "e62c44a7d9d7593a6fe3f66bf4597b039c726348a8eae889aae14dc6743d2cf9",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll12",
+                      "path":  "tests/collections/Coll12.java",
+                      "sha256":  "2d373548e48adc6cf25dd4473e6ec3321e87dea252666d43aa0401d77ecb9522",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll13",
+                      "path":  "tests/collections/Coll13.java",
+                      "sha256":  "0b3f0fbd9b395a7689f528d5bc800967990194ef9366749fa533d5ae9aaeb348",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll14",
+                      "path":  "tests/collections/Coll14.java",
+                      "sha256":  "53b4e67a536d513eb0441cdf3a468652c3865dd470c46a2457601996f452f276",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll15",
+                      "path":  "tests/collections/Coll15.java",
+                      "sha256":  "8fa3aa07d3dad9a02840ddf21c365947d94036a3116a84d3400a97f46d1fa9c6",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll16",
+                      "path":  "tests/collections/Coll16.java",
+                      "sha256":  "3b98874817f6ceefe1e6e037c965050713a898c09e9e2c1c658b529b1cf67991",
+                      "feature_ids":  [
+                                          "S-05",
+                                          "S-03"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-05",
+                                            "S-03"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll17",
+                      "path":  "tests/collections/Coll17.java",
+                      "sha256":  "b3f8901cf3bdcc7cdc7c2c3bcd256be0be6adb7f1fef32c2e69b7149402cc60e",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll18",
+                      "path":  "tests/collections/Coll18.java",
+                      "sha256":  "f844bed90ee553484700c5f45ae9b920e2ac7a5532e8982433aad254541536b7",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll19",
+                      "path":  "tests/collections/Coll19.java",
+                      "sha256":  "4078d335ff8e59e640b64feed33d09f4197ea233e5ea41c0ab6cfb729346825c",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll20",
+                      "path":  "tests/collections/Coll20.java",
+                      "sha256":  "402a418ac5aa8d33ed3efcef219ac2f3244dc89351389f7b2a5a3e35f5c51b2e",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll21",
+                      "path":  "tests/collections/Coll21.java",
+                      "sha256":  "b2f1d40cf0e881d857d97d5f86fca0ab3208e86e966f29b0c6396d2135626948",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll22",
+                      "path":  "tests/collections/Coll22.java",
+                      "sha256":  "7c9c4e5321aee3cfd09afd076a981f553eecce8035c1658444575e15da6aeb96",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll23",
+                      "path":  "tests/collections/Coll23.java",
+                      "sha256":  "07106bea8c0eeca80285bce4a95a4a1330c14dbf62d08fae8a0bcca2f218e902",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll24",
+                      "path":  "tests/collections/Coll24.java",
+                      "sha256":  "3cc43e9ff0c843a7718134577bdf3622e86de722ac8528de4236bad061845634",
+                      "feature_ids":  [
+                                          "S-01"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-01"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll25",
+                      "path":  "tests/collections/Coll25.java",
+                      "sha256":  "51d8e8f5256b3aa1e5a342008d02749fc97fb47ee91b389ed92d3fd966055202",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll26",
+                      "path":  "tests/collections/Coll26.java",
+                      "sha256":  "f0dd325451e951ef123dd9b5677c6fa8f3219d98a3f4db5a2a9b24c7a260ad75",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll27",
+                      "path":  "tests/collections/Coll27.java",
+                      "sha256":  "c0e9da3c07504bfe194643ea5879d1c051ee277cce607d90089849adf27fd163",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll28",
+                      "path":  "tests/collections/Coll28.java",
+                      "sha256":  "d3f52425dbf9a003a3c6c2c85fe3e5b1e00b0409e488859aa6c2c9d005b1a75d",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll29",
+                      "path":  "tests/collections/Coll29.java",
+                      "sha256":  "cc76971b0ad3e1ca013ea4e3eb32fc225527c11598e0a4878cac6a906925e01a",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll30",
+                      "path":  "tests/collections/Coll30.java",
+                      "sha256":  "4315b4a9fffa83ebd41fc9f09d7b96637d175097efb07a940e55b3c9b3689bd6",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll31",
+                      "path":  "tests/collections/Coll31.java",
+                      "sha256":  "dec013566fd03dd24b6d3aa732ff2b6e056779e486d5bda28a6d8c8187f082c3",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll32",
+                      "path":  "tests/collections/Coll32.java",
+                      "sha256":  "bc48df5f7c014820fc89cd01fa6c51fbefa8a8e8504fca3eb2819ee9a100da1e",
+                      "feature_ids":  [
+                                          "S-06",
+                                          "S-08",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-06",
+                                            "S-08",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll33",
+                      "path":  "tests/collections/Coll33.java",
+                      "sha256":  "9bc3373659d5862f33eab4e79d287a704a0973dbce68d220c1070bb49cc6ba7d",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll34",
+                      "path":  "tests/collections/Coll34.java",
+                      "sha256":  "4d6dcdb471cf1b8bfd8351e583e6d9a06902cdb424f9113ee72e1992ed17cd03",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll35",
+                      "path":  "tests/collections/Coll35.java",
+                      "sha256":  "05fc76e34d873747f427d189df910e1f5a751b0d7ddec121555c80e78141ba08",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll36",
+                      "path":  "tests/collections/Coll36.java",
+                      "sha256":  "c2bb2c060468e9dcecc0b25123958a66add0893ce971f40349dfe63406f2673a",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll37",
+                      "path":  "tests/collections/Coll37.java",
+                      "sha256":  "92f00241be5068c02e673f4eee92646e35b83c95b78d23197714b7e05900d0ff",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll38",
+                      "path":  "tests/collections/Coll38.java",
+                      "sha256":  "d652fe2150cf08d5ab5477cb106156a3d92ee8fb17a2a70cde6c0aa31e296bfc",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll39",
+                      "path":  "tests/collections/Coll39.java",
+                      "sha256":  "9a428e8893580181dec962c43ba2dd6c137bb4689ed1d5033632b95a61781b08",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "Coll40",
+                      "path":  "tests/collections/Coll40.java",
+                      "sha256":  "45d8cf900037f60af81189bf69cf699664cc6869798a4c9f2b12a3792e967f09",
+                      "feature_ids":  [
+                                          "S-07",
+                                          "S-02"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "translate-clean",
+                      "normalization":  null,
+                      "oracle_available":  "javac+java",
+                      "counts_toward":  [
+                                            "S-07",
+                                            "S-02"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvLambda",
+                      "path":  "tests/advanced/AdvLambda.java",
+                      "sha256":  "a648c965acb32ee5581a273d8a2c4b1278acdac23867a920c7a1e7b73f8618f1",
+                      "feature_ids":  [
+                                          "lambda"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "lambda"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvRecord",
+                      "path":  "tests/advanced/AdvRecord.java",
+                      "sha256":  "dedf5f209a4309f52fbae7b0ebb326e1fa4d3b593cd990bb9513edd4b2bd7aea",
+                      "feature_ids":  [
+                                          "record"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "record"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvAnon",
+                      "path":  "tests/advanced/AdvAnon.java",
+                      "sha256":  "483a235e895d56948ed2ba5cc9c521a900225b2d47c8cb1c860bae341a681aac",
+                      "feature_ids":  [
+                                          "anonymous-class"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "anonymous-class"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvInner",
+                      "path":  "tests/advanced/AdvInner.java",
+                      "sha256":  "27d092efc0761dea48523356031141382192fd299645f1c6d79bf0aeb2302993",
+                      "feature_ids":  [
+                                          "inner-class"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "inner-class"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvPattern",
+                      "path":  "tests/advanced/AdvPattern.java",
+                      "sha256":  "c2539f01f60cdc62a5abd0bc9033a05442444b38ddc02dffedefa79da5fef641",
+                      "feature_ids":  [
+                                          "pattern-switch"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "pattern-switch"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvSuperWildcard",
+                      "path":  "tests/advanced/AdvSuperWildcard.java",
+                      "sha256":  "4643a321a9ca9193f99ecad70e437f8a5b2d9c82c6311b7fa36425764d0418d8",
+                      "feature_ids":  [
+                                          "super-wildcard"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "super-wildcard"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvSync",
+                      "path":  "tests/advanced/AdvSync.java",
+                      "sha256":  "9cdf1832080d58de693d4596aad6d4ebab6693d80ff9c11116ce0b0dda1c457d",
+                      "feature_ids":  [
+                                          "synchronized"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "synchronized"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvThread",
+                      "path":  "tests/advanced/AdvThread.java",
+                      "sha256":  "1411afef7ebb1427d09a1dd14b085c47cd181f00f24f4541582125c66d38c53d",
+                      "feature_ids":  [
+                                          "thread"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "thread"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvReflect",
+                      "path":  "tests/advanced/AdvReflect.java",
+                      "sha256":  "a1631eda7bd884d39c29949188d98edf852205ade072c4b692ffa58d412c42df",
+                      "feature_ids":  [
+                                          "reflection"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "reflection"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvSerial",
+                      "path":  "tests/advanced/AdvSerial.java",
+                      "sha256":  "4f7c4ca042cd3d25c81df92e7c195951ecf3073efff4b07ae93a4fbc06f41e79",
+                      "feature_ids":  [
+                                          "serialization"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "serialization"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvStringBuffer",
+                      "path":  "tests/advanced/AdvStringBuffer.java",
+                      "sha256":  "c3936f8337d0130802dc99bae8467924d90829cd2144b65b300599ac0ee13f34",
+                      "feature_ids":  [
+                                          "stringbuffer"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "stringbuffer"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvStream",
+                      "path":  "tests/advanced/AdvStream.java",
+                      "sha256":  "b9a82eeb47fc4bdc61fcc61daf404597ee0a16b7719223f37dc9fc43dcbaaeb4",
+                      "feature_ids":  [
+                                          "streams"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "streams"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvFinalize",
+                      "path":  "tests/advanced/AdvFinalize.java",
+                      "sha256":  "7605123af60f67375ea32f86b17ac22eed2371cf292d2d7415bce5945d818eaf",
+                      "feature_ids":  [
+                                          "finalizer"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "finalizer"
+                                        ]
+                  },
+                  {
+                      "case_id":  "module-info",
+                      "path":  "tests/advanced/adv_jpms/module-info.java",
+                      "sha256":  "403176689ad815ca57f29e820bb4e027631c0fce5b19221cc8feccd920ccd89e",
+                      "feature_ids":  [
+                                          "jpms"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "jpms"
+                                        ]
+                  },
+                  {
+                      "case_id":  "AdvBinary",
+                      "path":  "tests/advanced/AdvBinary.java",
+                      "sha256":  "8d2d83448772683d9971608c83ba2b86f0d7bd8ecb0236bd776399743527b303",
+                      "feature_ids":  [
+                                          "binary-jar"
+                                      ],
+                      "java_version":  "21",
+                      "expected_outcome":  "diagnostic",
+                      "normalization":  null,
+                      "oracle_available":  "javac-compile-check",
+                      "counts_toward":  [
+                                            "binary-jar"
+                                        ]
+                  }
+              ]
+}

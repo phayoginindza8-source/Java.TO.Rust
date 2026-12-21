@@ -1,0 +1,1 @@
+abstract class A34 { abstract int f(); final int g() { return f() + 1; } } class B34 extends A34 { int f() { return 34; } static int sm() { return 7; } } public class Classes34 { static { System.out.println("init"); } public static void main(String[] args) { A34 a = new B34(); System.out.println(a.g() + B34.sm()); } }

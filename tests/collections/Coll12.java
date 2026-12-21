@@ -1,0 +1,1 @@
+import java.util.*; public class Coll12 { public static void main(String[] args) { HashMap<String,Integer> m = new HashMap<>(); m.put("k12", 12); HashSet<String> s = new HashSet<>(); s.add("x"); System.out.println(m.get("k12")); System.out.println(s.contains("x") + "" + m.containsKey("k12")); } }

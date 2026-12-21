@@ -1,0 +1,1 @@
+interface I22 { int val(); default int dbl() { return val() * 2; } } class Impl22 implements I22 { public int val() { return 22; } } public class Classes22 { public static void main(String[] args) { I22 x = new Impl22(); System.out.println(x.dbl()); } }

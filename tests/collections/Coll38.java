@@ -1,0 +1,1 @@
+import java.util.*; public class Coll38 { public static void main(String[] args) { Optional<String> o = Optional.of("v38"); Integer n = Integer.parseInt("438"); System.out.println(o.orElse("d").length() + n + (Boolean.parseBoolean("true") ? 1 : 0) + Objects.requireNonNull("x").length()); } }

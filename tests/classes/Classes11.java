@@ -1,0 +1,1 @@
+class Base11 { int v = 11; int get() { return v; } } class Sub11 extends Base11 { int get2() { return super.get() + 1; } } public class Classes11 { public static void main(String[] args) { Sub11 s = new Sub11(); Base11 b = s; System.out.println(b.get() + s.get2()); } }

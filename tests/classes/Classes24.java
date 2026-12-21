@@ -1,0 +1,1 @@
+interface I24 { int val(); default int dbl() { return val() * 2; } } class Impl24 implements I24 { public int val() { return 24; } } public class Classes24 { public static void main(String[] args) { I24 x = new Impl24(); System.out.println(x.dbl()); } }

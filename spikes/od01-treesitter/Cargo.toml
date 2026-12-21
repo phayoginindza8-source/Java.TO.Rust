@@ -1,0 +1,9 @@
+[package]
+name = "od01-treesitter"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+tree-sitter = "0.22"
+tree-sitter-java = "0.21"
+
+[workspace]

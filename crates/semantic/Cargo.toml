@@ -1,0 +1,8 @@
+[package]
+name = "semantic"
+version = "1.0.0"
+edition.workspace = true
+
+[dependencies]
+jtr_model = { path = "../jtr_model" }
+java_parser = { path = "../java_parser" }

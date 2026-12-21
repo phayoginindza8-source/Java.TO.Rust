@@ -1,0 +1,1 @@
+public class Basic23 { public static void main(String[] args) { int r = switch (23) { case 23, 24 -> 1; case 25 -> { int t = 23 + 1; yield t; } default -> throw new IllegalStateException("x"); }; switch (23) { case 23: System.out.println(r); break; default: System.out.println(0); } } }

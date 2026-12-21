@@ -1,0 +1,1 @@
+public class Basic2 { public static void main(String[] args) { int x = 6; int y = 4; System.out.println(x + y * 2 - x / 3); } }

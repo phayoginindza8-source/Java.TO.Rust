@@ -1,0 +1,1 @@
+import java.util.*; public class Coll27 { public static void main(String[] args) { int[] a = {3, 1, 2}; Arrays.sort(a); List<Integer> l = Arrays.asList(1, 2, 3); Collections.reverse(l); Random r = new Random(42); System.out.println(a[0] + l.get(0) + (r.nextInt(100) >= 0 ? 1 : 0) + Math.max(27, 1)); } }

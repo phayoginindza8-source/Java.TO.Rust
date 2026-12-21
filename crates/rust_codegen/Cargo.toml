@@ -1,0 +1,12 @@
+[package]
+name = "rust_codegen"
+version = "1.0.0"
+edition.workspace = true
+
+[dependencies]
+jtr_model = { path = "../jtr_model" }
+translator = { path = "../translator" }
+compatibility = { path = "../compatibility" }
+syn = { version = "2", features = ["full"] }
+quote = "1"
+prettyplease = "=0.2.20"

@@ -1,0 +1,1 @@
+class Box32<T> { T v; Box32(T v) { this.v = v; } T get() { return v; } } enum E32 { A, B } public class Classes32 { public static void main(String[] args) { Box32<Integer> b = new Box32<Integer>(32); Box32<String> s = new Box32<String>("v32"); System.out.println(b.get() + s.get().length() + E32.values().length); } }

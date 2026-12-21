@@ -1,0 +1,1 @@
+class Box28<T> { T v; Box28(T v) { this.v = v; } T get() { return v; } } enum E28 { A, B } public class Classes28 { public static void main(String[] args) { Box28<Integer> b = new Box28<Integer>(28); Box28<String> s = new Box28<String>("v28"); System.out.println(b.get() + s.get().length() + E28.values().length); } }

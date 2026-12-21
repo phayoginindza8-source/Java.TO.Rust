@@ -1,0 +1,1 @@
+class C3 { int v; C3(int v) { this.v = v; } int get() { return v; } void set(int v) { this.v = v; } } public class Classes3 { public static void main(String[] args) { C3 c = new C3(3); c.set(c.get() + 1); System.out.println(c.get()); } }

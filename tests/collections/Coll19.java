@@ -1,0 +1,1 @@
+public class Coll19 { public static void main(String[] args) { String s = "Hello19"; StringBuilder b = new StringBuilder(s); b.append("!"); System.out.println(b.toString().length() + s.substring(1, 3).length() + s.toUpperCase().length()); } }

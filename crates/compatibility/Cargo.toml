@@ -1,0 +1,10 @@
+[package]
+name = "compatibility"
+version = "1.0.0"
+edition.workspace = true
+
+[dependencies]
+jtr_model = { path = "../jtr_model" }
+java_ir = { path = "../java_ir" }
+semantic = { path = "../semantic" }
+java_parser = { path = "../java_parser" }

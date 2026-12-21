@@ -1,0 +1,16 @@
+[package]
+name = "cli"
+version = "1.0.0"
+edition.workspace = true
+
+[dependencies]
+jtr_model = { path = "../jtr_model" }
+java_parser = { path = "../java_parser" }
+semantic = { path = "../semantic" }
+java_ir = { path = "../java_ir" }
+compatibility = { path = "../compatibility" }
+translator = { path = "../translator" }
+rust_codegen = { path = "../rust_codegen" }
+verifier = { path = "../verifier" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

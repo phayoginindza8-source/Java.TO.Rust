@@ -1,0 +1,1 @@
+interface I17 { int val(); default int dbl() { return val() * 2; } } class Impl17 implements I17 { public int val() { return 17; } } public class Classes17 { public static void main(String[] args) { I17 x = new Impl17(); System.out.println(x.dbl()); } }
