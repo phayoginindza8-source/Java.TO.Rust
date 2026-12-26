@@ -288,6 +288,16 @@ fn builtin_parent(q: &str) -> Option<String> {
     Some(p.to_string())
 }
 
+/// Completion channel for try bodies containing return/break/continue
+/// crossing statements (translator-generated; not Java-visible).
+#[derive(Clone, Debug)]
+pub enum TryCompletion<T> {
+    ReturnValue(T),
+    ReturnUnit,
+    Break(String),
+    Continue(String),
+}
+
 // ---------- printing ----------
 pub fn println_str(s: &str) { println!("{s}"); }
 pub fn println_int(v: i32) { println!("{v}"); }

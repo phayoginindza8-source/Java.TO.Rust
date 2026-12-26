@@ -9,7 +9,9 @@ spikes/od01-out/
 spikes/od01-treesitter/target/
 spikes/od01-treesitter/Cargo.lock
 spikes/examples-out/
+spikes/fidelity-out/
 spikes/diff_stdout.txt
 spikes/diff_stderr.txt
 build.log
 *.log
+.spikes/

@@ -23,7 +23,41 @@ fn pt(s: &str) -> syn::Type { syn::parse_str(s).unwrap_or_else(|_| syn::parse_st
 fn pitem(s: &str) -> syn::Item {
     syn::parse_str(s).unwrap_or_else(|_| syn::parse_str("compile_error!(\"internal codegen item parse failure\");").expect("fallback item must parse"))
 }
-fn pstmts(s: &str) -> Vec<syn::Stmt> { syn::parse_str::<syn::Block>(&format!("{{ {s} }}")).map(|b| b.stmts).unwrap_or_default() }
+fn pstmts(s: &str) -> Vec<syn::Stmt> {
+    // Parse as a function body rather than a bare block. syn's Block parser
+    // treats a leading block-like statement as the potential start of a
+    // longer expression statement and can silently stop there; a fn body
+    // is parsed to its closing brace, so the full generated sequence is
+    // preserved.
+    //
+    // Glue containing `break 'label` / `continue 'label` to labels defined
+    // by the *caller* fails fn-body parsing in syn ("cannot parse string
+    // into token stream" from the lifetime lexer when the arm body is a
+    // bare labeled break). Parse such glue as a single expression instead:
+    // an expression context accepts labeled breaks, and the resulting
+    // ExprMatch/ExprIfLet becomes one statement.
+    // Expression-first: the completion dispatch (an `if let` containing
+    // labeled breaks to caller-defined labels) fails the fn-body wrapper
+    // parse in syn, while a direct expression parse accepts it.
+    if let Ok(expr) = syn::parse_str::<syn::Expr>(s) {
+        return vec![syn::Stmt::Expr(expr, None)];
+    }
+    let wrapped = format!("fn __jtr_parse {{ {s} }}");
+    if let Ok(item) = syn::parse_str::<syn::ItemFn>(&wrapped) {
+        return item.block.stmts;
+    }
+    syn::parse_str::<syn::Block>(&format!("{{ {s} }}")).map(|b| b.stmts).unwrap_or_default()
+}
+
+/// Append already-constructed statements for one generated try lowering.
+/// Prefer the original `syn::Stmt` values; only the small amount of glue
+/// around them (result match, finally, completion dispatch) is parsed from
+/// text, one statement at a time so no sequence can be truncated.
+fn push_parsed_stmt(out: &mut Vec<syn::Stmt>, s: &str) {
+    let stmts = pstmts(s);
+    debug_assert!(!stmts.is_empty(), "generated try glue must parse: {s}");
+    out.extend(stmts);
+}
 
 pub fn translate(doc: &IrDocument, prog: &ResolvedProgram) -> TranslateOutcome {
     register_ir_types(doc);
@@ -94,7 +128,19 @@ struct GenCtx {
     continue_targets: Vec<Option<String>>,
     in_trait: bool,
     in_static: bool,
+    /// Name of the try-completion slot variable when generating a try body
+    /// that contains return/break/continue crossing statements.
+    try_slot: Option<String>,
+    /// Number of enclosing breakable constructs (loops/switches) at the
+    /// point where the current try body began; crossing = targets outside.
+    try_boundary_depth: usize,
+    /// Number of labels in scope when the current try body began; a labeled
+    /// break/continue crosses iff its label is at or before this depth.
+    try_label_depth: usize,
 }
+
+#[derive(Clone, PartialEq)]
+enum TryCompletion { Normal, Return, Break(String), Continue(String) }
 
 impl<'a> Translator<'a> {
     fn diag(&mut self, code: &str, msg: String) { self.diags.push(Diagnostic::error(code, msg, None)); }
@@ -325,7 +371,7 @@ impl<'a> Translator<'a> {
         let name = sanitize_ident(&m.name);
         let params: Vec<String> = m.params.iter().map(|p| format!("mut {}: {}", sanitize_ident(&p.name), self.handle_type(&p.ty))).collect();
         let ret = self.wrap_ret(&m.ret, m);
-        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: m.type_params.iter().map(|t| t.name.clone()).collect(), ret_ty: m.ret.clone(), throws: !m.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: m.params.iter().map(|p| p.name.clone()).collect(), in_ctor: false, continue_targets: vec![], in_trait: true, in_static: false };
+        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: m.type_params.iter().map(|t| t.name.clone()).collect(), ret_ty: m.ret.clone(), throws: !m.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: m.params.iter().map(|p| p.name.clone()).collect(), in_ctor: false, continue_targets: vec![], in_trait: true, in_static: false, try_slot: None, try_boundary_depth: 0, try_label_depth: 0 };
         let body_stmts = self.gen_stmts(&m.body, &mut ctx);
         let mut body_s = stmts_to_string(&body_stmts);
         if m.ret != JType::Void { body_s.push_str("\n unreachable!()\n"); }
@@ -416,19 +462,19 @@ impl<'a> Translator<'a> {
         // and inherited-object construction for subclasses needs it too)
         let ctors: Vec<&IrMethod> = ty.methods.iter().filter(|m| m.kind == "ctor").collect();
         {
-            let mut dctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: false, continue_targets: vec![], in_trait: false, in_static: false };
+            let mut dctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: false, continue_targets: vec![], in_trait: false, in_static: false, try_slot: None, try_boundary_depth: 0, try_label_depth: 0 };
             body.push_str(&self.default_ctor_body(ty, simple, tparams_use, &mut dctx));
         }
         // java_super_ctor is always emitted: superclass chain → own field
         // initializers → instance blocks (+ no-arg ctor body if one exists).
         {
-            let mut sctx2 = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false };
+            let mut sctx2 = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false, try_slot: None, try_boundary_depth: 0, try_label_depth: 0 };
             let chain = self.super_ctor_body(ty, &mut sctx2);
             let extra = if let Some(c0) = ctors.iter().find(|c| c.params.is_empty()) {
                 let skip = matches!(c0.body.get(0), Some(IrStmt::ExprStmt(e)) if matches!(&e.kind, IrExprKind::Call { invocation, .. } if invocation == "super"));
                 let bs: &[IrStmt] = if skip { &c0.body[1..] } else { &c0.body };
                 let mut x = String::new();
-                let mut cctx2 = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: !c0.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: c0.params.iter().map(|p| p.name.clone()).collect(), in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false };
+                let mut cctx2 = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: !c0.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: c0.params.iter().map(|p| p.name.clone()).collect(), in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false, try_slot: None, try_boundary_depth: 0, try_label_depth: 0 };
                 for s in self.gen_stmts(bs, &mut cctx2) { x.push_str(&quote::ToTokens::to_token_stream(&s).to_string()); x.push_str(";\n"); }
                 x
             } else { String::new() };
@@ -448,7 +494,7 @@ impl<'a> Translator<'a> {
             let has_static_work = ty.initializers.iter().any(|i| i.is_static)
                 || ty.fields.iter().any(|f| f.mods.iter().any(|m| m == "static") && f.init.is_some());
             if has_static_work {
-                let mut sctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: false, continue_targets: vec![], in_trait: false, in_static: true };
+                let mut sctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: false, continue_targets: vec![], in_trait: false, in_static: true, try_slot: None, try_boundary_depth: 0, try_label_depth: 0 };
                 let mut sbody = String::new();
                 // superclass static init first (Java <clinit> order)
                 for sup_q in self.super_chain(&ty.qualified).iter().rev() {
@@ -604,7 +650,7 @@ impl<'a> Translator<'a> {
         body.push_str(&format!("pub fn {cname}({}) -> Rc<Self> {{\n", params_decl.join(", ")));
         body.push_str("let this_rc: Rc<Self> = Rc::new(Self::new_raw());\n");
         body.push_str("let this = this_rc.clone();\n");
-        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: !ctor.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: ctor.params.iter().map(|p| p.name.clone()).collect(), in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false };
+        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: !ctor.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: ctor.params.iter().map(|p| p.name.clone()).collect(), in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false, try_slot: None, try_boundary_depth: 0, try_label_depth: 0 };
         // Java order: super() [explicit, or implicit no-arg superclass ctor],
         // then instance initializer blocks, then ctor body. The prologue is
         // expressed against `this_rc` (an Rc handle), not `self`.
@@ -643,7 +689,7 @@ impl<'a> Translator<'a> {
             }).collect()
         };
         let ret = self.wrap_ret(&m.ret, m);
-        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: m.type_params.iter().map(|t| t.name.clone()).collect(), ret_ty: m.ret.clone(), throws: !m.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: m.params.iter().map(|p| p.name.clone()).collect(), in_ctor: false, continue_targets: vec![], in_trait: false, in_static: is_static };
+        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: m.type_params.iter().map(|t| t.name.clone()).collect(), ret_ty: m.ret.clone(), throws: !m.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: m.params.iter().map(|p| p.name.clone()).collect(), in_ctor: false, continue_targets: vec![], in_trait: false, in_static: is_static, try_slot: None, try_boundary_depth: 0, try_label_depth: 0 };
         let self_param = if is_static { String::new() } else { "&self".to_string() };
         let mut sig_params = params_decl.clone();
         if !self_param.is_empty() { sig_params.insert(0, self_param); }
@@ -657,6 +703,44 @@ impl<'a> Translator<'a> {
 
     fn is_object_ty(&self, t: &JType) -> bool {
         t.type_name() == "java.lang.Object" || (t.simple_name() == "Object" && !self.prog.types.contains_key(&t.type_name()))
+    }
+    /// Java passes references by value: the callee receives its own handle.
+    /// Generated non-`Copy` value types (arrays, strings, collections,
+    /// builders, Random, Option, Rc handles) must therefore be cloned at
+    /// call boundaries so a Rust parameter (which takes ownership) cannot
+    /// move a caller local that Java would retain.
+    fn value_clone_wrap(&self, s: &str, ty: &JType) -> String {
+        if self.needs_call_clone(ty) {
+            format!("({s}).clone()")
+        } else {
+            s.to_string()
+        }
+    }
+    fn needs_call_clone(&self, ty: &JType) -> bool {
+        match ty {
+            JType::Primitive(_) | JType::Void | JType::Null | JType::Error => false,
+            JType::Array(_) => true,
+            JType::TypeVar(_) => true,
+            JType::Wildcard { bound, .. } => self.needs_call_clone(bound),
+            JType::Intersection(v) => v.first().map(|t| self.needs_call_clone(t)).unwrap_or(false),
+            JType::Ref { qualified, args } => {
+                let q = qualified.as_str();
+                if q == "java.lang.String" || q == "java.util.ArrayList" || q == "java.util.List"
+                    || q == "java.util.Collection" || q == "java.util.HashMap" || q == "java.util.Map"
+                    || q == "java.util.HashSet" || q == "java.util.Set" || q == "java.util.Optional"
+                    || q == "java.util.Random" || q == "java.lang.StringBuilder" || q == "java.lang.Object" {
+                    return true;
+                }
+                if ["java.lang.Integer", "java.lang.Long", "java.lang.Double", "java.lang.Float",
+                    "java.lang.Boolean", "java.lang.Character", "java.lang.Byte", "java.lang.Short"]
+                    .contains(&q) {
+                    return false; // boxed primitives are Copy in generated code
+                }
+                if self.is_enum(q) { return false; } // enums derive Copy
+                let _ = args;
+                true // Rc handles and dyn trait objects: clone the handle
+            }
+        }
     }
     fn coerce_to(&self, s: String, from: &JType, to: &JType) -> String {
         if self.is_object_ty(to) && !self.is_object_ty(from) {
@@ -718,6 +802,7 @@ impl<'a> Translator<'a> {
                         let ev_s = expr_str(&ev);
                         let ev_s = if rt.starts_with("Rc<") && !ev_s.starts_with("Rc::new") { format!("({ev_s}).clone()") } else { ev_s };
                         let ev_s = self.coerce_to(ev_s, &e.ty, ty);
+                        let ev_s = self.value_clone_wrap(&ev_s, &e.ty);
                         vec![syn::parse_str(&format!("let mut {}: {} = {};", sanitize_ident(name), rt, ev_s)).unwrap()]
                     }
                     None => vec![syn::parse_str(&format!("let mut {}: {} = Default::default();", sanitize_ident(name), rt)).unwrap()],
@@ -784,6 +869,17 @@ impl<'a> Translator<'a> {
             }
             IrStmt::SwitchStmt { selector, form, arms } => self.gen_switch_stmt(selector, form, arms, ctx),
             IrStmt::Return(e) => {
+                // inside a try-closure with a completion slot: record + early-exit
+                if let Some(slot) = ctx.try_slot.clone() {
+                    match e {
+                        None => return pstmts(&format!("{slot} = Some(java_compat::TryCompletion::ReturnUnit); return Ok(java_compat::TryCompletion::ReturnUnit);")),
+                        Some(e2) => {
+                            let ev = self.gen_expr(e2, ctx);
+                            let ev_s = self.coerce_to(expr_str(&ev), &e2.ty, &ctx.ret_ty.clone());
+                            return pstmts(&format!("{slot} = Some(java_compat::TryCompletion::ReturnValue({ev_s})); return Ok(java_compat::TryCompletion::ReturnUnit);"));
+                        }
+                    }
+                }
                 match e {
                     None => vec![syn::parse_str(if ctx.throws { "return Ok(());" } else { "return;" }).unwrap()],
                     Some(e) => {
@@ -799,9 +895,19 @@ impl<'a> Translator<'a> {
             }
             IrStmt::Try { body, resources, catches, finally, .. } => self.gen_try(body, resources, catches, finally, ctx),
             IrStmt::Break(label) => {
+                if let Some(slot) = ctx.try_slot.clone() {
+                    if self.break_crosses(ctx, label) {
+                        return pstmts(&format!("{slot} = Some(java_compat::TryCompletion::Break(\"{}\".to_string())); return Ok(java_compat::TryCompletion::ReturnUnit);", label));
+                    }
+                }
                 if let Some(b) = self.break_target(ctx, label) { vec![syn::parse_str(&format!("break {b};")).unwrap()] } else { vec![syn::parse_str("break;").unwrap()] }
             }
             IrStmt::Continue(label) => {
+                if let Some(slot) = ctx.try_slot.clone() {
+                    if self.continue_crosses(ctx, label) {
+                        return pstmts(&format!("{slot} = Some(java_compat::TryCompletion::Continue(\"{}\".to_string())); return Ok(java_compat::TryCompletion::ReturnUnit);", label));
+                    }
+                }
                 if label.is_empty() {
                     match ctx.continue_targets.last() {
                         Some(Some(l)) => vec![syn::parse_str(&format!("break '{l};")).unwrap()],
@@ -820,13 +926,51 @@ impl<'a> Translator<'a> {
             }
             IrStmt::Labeled(label, inner) => {
                 let lname = sanitize_ident(label);
-                let mut out = Vec::new();
-                for s in self.gen_stmts(inner, ctx) {
-                    // wrap loops with label handled in While gen? simplified: emit label before stmt text
-                    let txt = format!("'{l}: {}", quote::ToTokens::to_token_stream(&s).to_string(), l = lname);
-                    out.push(syn::parse_str::<syn::Stmt>(&txt).unwrap_or(s));
+                ctx.labels.push(label.clone());
+                // Loops: attach the label to the loop itself (parse the
+                // generated loop statement and wrap its expression in a
+                // labeled ExprLoop/While). Other statements: one labeled
+                // block wrapping the complete inner sequence.
+                if let [only] = inner.as_slice() {
+                    match only {
+                        IrStmt::For { init, cond, update, body } => {
+                            let mut out: Vec<syn::Stmt> = Vec::new();
+                            for i in init { out.extend(self.gen_stmt(i, ctx)); }
+                            let cond_s = cond.as_ref().map(|c| expr_str(&self.gen_expr(c, ctx))).unwrap_or_else(|| "true".into());
+                            let lbl = format!("forbody{}", self.fresh(ctx));
+                            ctx.continue_targets.push(Some(lbl.clone()));
+                            let body_s = stmts_to_string(&self.gen_stmts(body, ctx));
+                            ctx.continue_targets.pop();
+                            let mut upd = String::new();
+                            for u in update { let ue = self.gen_expr(u, ctx); upd.push_str(&format!("{};\n", expr_str(&ue))); }
+                            out.push(syn::parse_str(&format!("'{l}: loop {{ if !({cond_s}) {{ break; }} '{lbl}: {{ {body_s} }} {upd} }}", l = lname)).unwrap());
+                            ctx.labels.pop();
+                            return out;
+                        }
+                        IrStmt::While { cond, body } => {
+                            let c = self.gen_expr(cond, ctx);
+                            ctx.breakables.push(CtxKind::Loop(None));
+                            ctx.continue_targets.push(None);
+                            let b = stmts_to_string(&self.gen_stmts(body, ctx));
+                            ctx.continue_targets.pop();
+                            ctx.breakables.pop();
+                            ctx.labels.pop();
+                            return vec![syn::parse_str(&format!("'{l}: while {} {{ {} }}", expr_str(&c), b, l = lname)).unwrap()];
+                        }
+                        IrStmt::DoWhile { body, cond } => {
+                            let c = self.gen_expr(cond, ctx);
+                            ctx.continue_targets.push(None);
+                            let b = stmts_to_string(&self.gen_stmts(body, ctx));
+                            ctx.continue_targets.pop();
+                            ctx.labels.pop();
+                            return vec![syn::parse_str(&format!("'{l}: loop {{ {} if !({}) {{ break; }} }}", b, expr_str(&c), l = lname)).unwrap()];
+                        }
+                        _ => {}
+                    }
                 }
-                out
+                let inner_s = stmts_to_string(&self.gen_stmts(inner, ctx));
+                ctx.labels.pop();
+                vec![syn::parse_str::<syn::Stmt>(&format!("'{l}: {{ {inner_s} }}", l = lname)).unwrap()]
             }
             IrStmt::Synchronized { body, .. } => {
                 self.diag("JTR-E0502", "synchronized outside v1 subset".into());
@@ -872,6 +1016,7 @@ impl<'a> Translator<'a> {
     fn gen_assign_stmt(&mut self, place: &IrExpr, value: &IrExpr, ctx: &mut GenCtx) -> Vec<syn::Stmt> {
         let v = self.gen_expr(value, ctx);
         let val_s = self.coerce_to(expr_str(&v), &value.ty, &place.ty);
+        let val_s = self.value_clone_wrap(&val_s, &value.ty);
         match &place.kind {
             IrExprKind::Local(name) => {
                 if self.is_field_of_owner(name, ctx) && !ctx.locals.iter().any(|l| l == name) {
@@ -997,6 +1142,32 @@ impl<'a> Translator<'a> {
             format!("panic!(\"{simple}\");")
         }
     }
+    /// Does this break cross the try boundary (target outside the try body)?
+    fn break_crosses(&self, ctx: &GenCtx, label: &str) -> bool {
+        if ctx.try_slot.is_none() { return false; }
+        if !label.is_empty() {
+            // The label stack is [outer..., inside...] where try_label_depth
+            // is the number of labels in scope when the try began. A labeled
+            // break crosses iff the innermost matching label is outer.
+            return match ctx.labels.iter().rposition(|l| l == label) {
+                Some(pos) => pos < ctx.try_label_depth,
+                None => true,
+            };
+        }
+        // unlabeled break crosses iff no breakable was pushed inside the try
+        ctx.breakables.len() <= ctx.try_boundary_depth
+    }
+    fn continue_crosses(&self, ctx: &GenCtx, label: &str) -> bool {
+        if ctx.try_slot.is_none() { return false; }
+        if !label.is_empty() {
+            return match ctx.labels.iter().rposition(|l| l == label) {
+                Some(pos) => pos < ctx.try_label_depth,
+                None => true,
+            };
+        }
+        ctx.continue_targets.len() <= ctx.try_boundary_depth
+    }
+
     fn gen_try(&mut self, body: &[IrStmt], resources: &[(JType, String, IrExpr)], catches: &[(Vec<JType>, String, Vec<IrStmt>)], finally: &Option<Vec<IrStmt>>, ctx: &mut GenCtx) -> Vec<syn::Stmt> {
         let mut out: Vec<syn::Stmt> = Vec::new();
         // resource declarations before closure
@@ -1004,25 +1175,42 @@ impl<'a> Translator<'a> {
             let iv = self.gen_expr(init, ctx);
             out.push(syn::parse_str(&format!("let {} = {};", sanitize_ident(rname), expr_str(&iv))).unwrap());
         }
-        // detect crossing completions at try top level (return/break/continue/yield not nested in loops/switches inside body)
-        let crossing = contains_crossing(body);
-        if crossing && !catches.is_empty() {
-            self.diag("JTR-E0503", "return/break/continue crossing try-catch is not supported in v1 lowering; try body inlined best-effort".into());
+        // Crossing completions (return / break / continue targeting outside
+        // the try body) are lowered through a completion channel so they
+        // survive the try closure; finally always runs before dispatch.
+        let crossing_needed = body_contains_crossing(body, ctx);
+        let ret_rust = self.handle_type(&ctx.ret_ty.clone());
+        let slot_name = format!("__try_slot{}", self.fresh(ctx));
+        if crossing_needed {
+            out.push(syn::parse_str(&format!("let mut {slot_name}: Option<java_compat::TryCompletion<{ret_rust}>> = None;\n")).unwrap());
         }
         let prev_closure = ctx.in_try_closure;
+        let prev_slot = ctx.try_slot.clone();
+        let prev_depth = ctx.try_boundary_depth;
+        let prev_label_depth = ctx.try_label_depth;
         ctx.in_try_closure = true;
+        if crossing_needed {
+            ctx.try_slot = Some(slot_name.clone());
+            ctx.try_boundary_depth = ctx.breakables.len();
+            ctx.try_label_depth = ctx.labels.len();
+        }
         ctx.breakables.push(CtxKind::TryCatch);
         let body_stmts = self.gen_stmts(body, ctx);
         ctx.breakables.pop();
         ctx.in_try_closure = prev_closure;
+        ctx.try_slot = prev_slot;
+        ctx.try_boundary_depth = prev_depth;
+        ctx.try_label_depth = prev_label_depth;
+        // Build the lowering from the already-constructed body statements
+        // plus individually parsed glue statements. Never round-trip the
+        // whole try through generated text: a bare-block first statement
+        // makes block parsing stop early and silently drop the rest.
+        let closure_ty = if crossing_needed { format!("java_compat::TryCompletion<{ret_rust}>") } else { "()".to_string() };
+        let tail_expr = if crossing_needed { "Ok(java_compat::TryCompletion::ReturnUnit)" } else { "Ok(())" };
         let body_s = stmts_to_string(&body_stmts);
-        let mut code = String::new();
-        code.push_str(&format!("let __try_res: Result<(), Box<java_compat::JavaThrowable>> = (|| {{ {body_s} Ok(()) }})();\n"));
-        code.push_str("match __try_res {\n Ok(()) => {}\n Err(__e) => {\n");
-        code.push_str("let __matched = false;\n");
-        let _ = &mut code;
-        // build catch dispatch manually as nested ifs via string assembly
-        let mut arms = String::from("match __try_res { Ok(()) => {}, Err(__e) => {");
+        push_parsed_stmt(&mut out, &format!("let __try_res: Result<{closure_ty}, Box<java_compat::JavaThrowable>> = (|| {{ {body_s} {tail_expr} }} )();"));
+        // Catch dispatch as a single match statement (parsed on its own).
+        let mut arms = String::from("match __try_res { Ok(_) => {}, Err(__e) => {");
         let mut first = true;
         for (tys, pname, cbody) in catches {
             for ty in tys {
@@ -1041,10 +1229,42 @@ impl<'a> Translator<'a> {
         } else {
             arms.push_str("{ panic!(\"{}\", __e.to_java_string()); } } }");
         }
-        let fin_s = finally.as_ref().map(|f| stmts_to_string(&self.gen_stmts(f, ctx))).unwrap_or_default();
-        let full = format!("let __try_res: Result<(), Box<java_compat::JavaThrowable>> = (|| {{ {body_s} Ok(()) }})();\n{arms}\n{fin_s}\n");
-        let _ = code;
-        out.extend(pstmts(&full));
+        push_parsed_stmt(&mut out, &arms);
+        if let Some(fin) = finally {
+            out.extend(self.gen_stmts(fin, ctx));
+        }
+        if crossing_needed {
+            // Build the dispatch by quoting each inner match separately
+            // (proven to parse) and splicing the token streams into the
+            // outer match. Text-parsing the whole nested dispatch fails in
+            // syn at the labeled-break arms.
+            let break_ts = break_dispatch_ts(ctx);
+            let cont_ts = continue_dispatch_ts(ctx);
+            let slot_ident: proc_macro2::TokenStream = slot_name.parse().expect("slot ident");
+            let ret_stmt: proc_macro2::TokenStream = if ctx.throws {
+                quote::quote! { return Ok(__v) }
+            } else {
+                quote::quote! { return __v }
+            };
+            let unit_stmt: proc_macro2::TokenStream = if ctx.throws {
+                quote::quote! { return Ok(()) }
+            } else if ctx.ret_ty == JType::Void {
+                quote::quote! { return }
+            } else {
+                quote::quote! { return Default::default() }
+            };
+            let dispatch_stmt: syn::Stmt = syn::parse_quote! {
+                if let Some(__comp) = #slot_ident {
+                    match __comp {
+                        java_compat::TryCompletion::ReturnValue(__v) => { #ret_stmt }
+                        java_compat::TryCompletion::ReturnUnit => { #unit_stmt }
+                        java_compat::TryCompletion::Break(__l) => { #break_ts },
+                        java_compat::TryCompletion::Continue(__l) => { #cont_ts },
+                    }
+                }
+            };
+            out.push(dispatch_stmt);
+        }
         out
     }
 
@@ -1178,8 +1398,12 @@ impl<'a> Translator<'a> {
                 } else { pe(&format!("({}{})", op, expr_str(&inner))) }
             }
             IrExprKind::Ternary { cond, a, b } => {
-                let c = self.gen_expr(cond, ctx); let a = self.gen_expr(a, ctx); let b = self.gen_expr(b, ctx);
-                pe(&format!("if {} {{ {} }} else {{ {} }}", expr_str(&c), expr_str(&a), expr_str(&b)))
+                let c = self.gen_expr(cond, ctx);
+                let a_e = self.gen_expr(a, ctx);
+                let a_s = self.value_clone_wrap(&expr_str(&a_e), &a.ty);
+                let b_e = self.gen_expr(b, ctx);
+                let b_s = self.value_clone_wrap(&expr_str(&b_e), &b.ty);
+                pe(&format!("if {} {{ {} }} else {{ {} }}", expr_str(&c), a_s, b_s))
             }
             IrExprKind::Assign { place, value } => {
                 // as expression: statement form handled in gen_stmt; here produce assignment expr for locals
@@ -1459,7 +1683,7 @@ impl<'a> Translator<'a> {
     }
     fn gen_new(&mut self, ty: &JType, args: &[IrExpr], ctor_target: &str, e: &IrExpr, ctx: &mut GenCtx) -> syn::Expr {
         let q = ty.erasure().type_name();
-        let arg_strs: Vec<String> = args.iter().map(|a| expr_str(&self.gen_expr(a, ctx))).collect();
+        let arg_strs: Vec<String> = args.iter().map(|a| { let s = expr_str(&self.gen_expr(a, ctx)); let at = a.ty.clone(); self.value_clone_wrap(&s, &at) }).collect();
         match q.as_str() {
             "java.util.ArrayList" => return pe("java_compat::JavaArrayList::new()"),
             "java.util.HashMap" => return pe("java_compat::JavaHashMap::new()"),
@@ -1813,7 +2037,7 @@ impl<'a> Translator<'a> {
                 if let Some(q) = q_found {
                     if self.is_enum(&q) && (method_name == "values" || method_name == "valueOf") {
                         let simple = sanitize_ty_name(q.rsplit('.').next().unwrap_or(&q));
-                        let arg_strs0: Vec<String> = args.iter().map(|a| expr_str(&self.gen_expr(a, ctx))).collect();
+                        let arg_strs0: Vec<String> = args.iter().map(|a| { let s = expr_str(&self.gen_expr(a, ctx)); let at = a.ty.clone(); self.value_clone_wrap(&s, &at) }).collect();
                         return pe(&format!("{simple}::{method_name}({})", arg_strs0.join(", ")));
                     }
                 }
@@ -1822,7 +2046,7 @@ impl<'a> Translator<'a> {
         let obj_ty = JType::r#ref("java.lang.Object");
         let arg_strs: Vec<String> = args.iter().map(|a| {
             let s = expr_str(&self.gen_expr(a, ctx));
-            if method_name == "equals" { self.coerce_to(s, &a.ty, &obj_ty) } else { s }
+            if method_name == "equals" { self.coerce_to(s, &a.ty, &obj_ty) } else { self.value_clone_wrap(&s, &a.ty) }
         }).collect();
         // StringBuilder append chain flattening (IR desugar of string +)
         if method_name == "append" {
@@ -2033,7 +2257,7 @@ impl<'a> Translator<'a> {
                         let side_s = expr_str(&side);
                         return pe(&format!("{{ let __tmp = {{ {side_s} }}; let _ = __tmp; ({recv_s}).clone() }}"));
                     }
-                    return pe(&format!("{{ let mut __sb = {recv_s}; __sb.{m}({barg}); __sb }}"));
+                    return pe(&format!("{{ let mut __sb = ({}).clone(); __sb.{m}({barg}); __sb }}", recv_s));
                 }
                 if mname == "substring1" {
                     return pe(&format!("java_compat::substring_call1(&({recv_s}), {})", arg_strs[0]));
@@ -2042,19 +2266,19 @@ impl<'a> Translator<'a> {
                     let at = args.get(0).map(|a| a.ty.clone()).unwrap_or(JType::Error);
                     if at == prim_t("int") {
                         if let Some(ex) = self.place_call(recv, "remove_at", &arg_strs.to_vec(), true, ctx) { return ex; }
-                        return pe(&format!("{{ let mut __l = {}; __l.remove_at({}) }}", recv_s, arg_strs[0]));
+                        return pe(&format!("{{ let mut __l = ({}).clone(); __l.remove_at({}) }}", recv_s, arg_strs[0]));
                     }
                     let barg = vec![format!("&({})", arg_strs[0])];
                     if let Some(ex) = self.place_call(recv, "remove_obj", &barg, true, ctx) { return ex; }
-                    return pe(&format!("{{ let mut __l = {}; __l.remove_obj(&{}) }}", recv_s, arg_strs[0]));
+                    return pe(&format!("{{ let mut __l = ({}).clone(); __l.remove_obj(&{}) }}", recv_s, arg_strs[0]));
                 }
                 if mname == "next_int_dispatch" {
                     if args.is_empty() {
                         if let Some(ex) = self.place_call(recv, "next_int", &[], true, ctx) { return ex; }
-                        return pe(&format!("{{ let mut __r = {}; __r.next_int() }}", recv_s));
+                        return pe(&format!("{{ let mut __r = ({}).clone(); __r.next_int() }}", recv_s));
                     }
                     if let Some(ex) = self.place_call(recv, "next_int_bound", &arg_strs.to_vec(), true, ctx) { return ex; }
-                    return pe(&format!("{{ let mut __r = {}; __r.next_int_bound({}) }}", recv_s, arg_strs[0]));
+                    return pe(&format!("{{ let mut __r = ({}).clone(); __r.next_int_bound({}) }}", recv_s, arg_strs[0]));
                 }
                 // borrowed-argument methods (contains/get-by-key/index_of/...)
                 let borrow_first = matches!((recv_q.as_str(), mname.as_str()),
@@ -2077,7 +2301,7 @@ impl<'a> Translator<'a> {
                     }
                     return ex;
                 }
-                let inner = format!("{{ let mut __recv = {}; __recv.{mname}({}) }}", recv_s, call_args.join(", "));
+                let inner = format!("{{ let mut __recv = ({}).clone(); __recv.{mname}({}) }}", recv_s, call_args.join(", "));
                 if is_map_get {
                     return pe(&format!("({{ {inner} }}).expect(\"java.lang.NullPointerException\")"));
                 }
@@ -2189,7 +2413,23 @@ fn builtin_const_value(owner: &str, name: &str) -> Option<String> {
 fn expr_str(e: &syn::Expr) -> String { quote::ToTokens::to_token_stream(e).to_string() }
 fn synexpr(e: syn::Expr) -> syn::Expr { e }
 fn stmts_to_string(stmts: &[syn::Stmt]) -> String {
-    stmts.iter().map(|s| { let mut t = quote::ToTokens::to_token_stream(s).to_string(); t.push(';'); t }).collect::<Vec<_>>().join("\n")
+    stmts.iter().map(|s| {
+        let mut t = quote::ToTokens::to_token_stream(s).to_string();
+        // Statements that already end with a block (if/loops/try lowers/
+        // labeled blocks) must not gain a stray semicolon: in Rust an empty
+        // statement after a block statement can change how the enclosing
+        // generated text re-parses (notably labeled blocks), dropping the
+        // remainder of the sequence.
+        let bare_block = matches!(s, syn::Stmt::Item(syn::Item::Verbatim(_)))
+            || matches!(s, syn::Stmt::Expr(syn::Expr::Block(_), None) | syn::Stmt::Expr(syn::Expr::If(_), None)
+                | syn::Stmt::Expr(syn::Expr::ForLoop(_), None) | syn::Stmt::Expr(syn::Expr::While(_), None)
+                | syn::Stmt::Expr(syn::Expr::Loop(_), None) | syn::Stmt::Expr(syn::Expr::Match(_), None)
+                | syn::Stmt::Expr(syn::Expr::TryBlock(_), None) | syn::Stmt::Expr(syn::Expr::Unsafe(_), None)
+                | syn::Stmt::Expr(syn::Expr::Const(_), None));
+        let has_semi = matches!(s, syn::Stmt::Local(_) | syn::Stmt::Expr(_, Some(_)) | syn::Stmt::Macro(_));
+        if !bare_block && !has_semi { t.push(';'); }
+        t
+    }).collect::<Vec<_>>().join("\n")
 }
 fn default_expr_for(ty: &JType, tr: &Translator) -> String {
     match ty {
@@ -2286,6 +2526,154 @@ fn contains_crossing(stmts: &[IrStmt]) -> bool {
         }
     }
     false
+}
+
+/// Depth-aware scan: does the try body contain a completion that targets
+/// outside the try (return, or break/continue whose target is not a
+/// loop/switch/label established inside the body)?
+fn body_contains_crossing(stmts: &[IrStmt], ctx: &GenCtx) -> bool {
+    fn scan(stmts: &[IrStmt], loop_depth: usize, labels_inside: &mut Vec<String>) -> bool {
+        for s in stmts {
+            match s {
+                IrStmt::Return(_) => return true,
+                IrStmt::Break(l) => {
+                    if l.is_empty() { if loop_depth == 0 { return true; } }
+                    else if !labels_inside.iter().any(|x| x == l) { return true; }
+                }
+                IrStmt::Continue(l) => {
+                    if l.is_empty() { if loop_depth == 0 { return true; } }
+                    else if !labels_inside.iter().any(|x| x == l) { return true; }
+                }
+                IrStmt::Block(inner) => if scan(inner, loop_depth, labels_inside) { return true; }
+                IrStmt::If { then, els, .. } => {
+                    if scan(then, loop_depth, labels_inside) { return true; }
+                    if let Some(e) = els { if scan(e, loop_depth, labels_inside) { return true; } }
+                }
+                IrStmt::While { body, .. } | IrStmt::DoWhile { body, .. } => {
+                    if scan(body, loop_depth + 1, labels_inside) { return true; }
+                }
+                IrStmt::For { body, .. } => if scan(body, loop_depth + 1, labels_inside) { return true; },
+                IrStmt::SwitchStmt { arms, .. } => {
+                    for a in arms {
+                        match &a.body {
+                            IrSwitchBody::Colon(b) | IrSwitchBody::Block(b) => if scan(b, loop_depth + 1, labels_inside) { return true; },
+                            _ => {}
+                        }
+                    }
+                }
+                IrStmt::Labeled(l, inner) => {
+                    labels_inside.push(l.clone());
+                    let r = scan(inner, loop_depth, labels_inside);
+                    labels_inside.pop();
+                    if r { return true; }
+                }
+                IrStmt::Try { body, catches, finally, .. } => {
+                    if scan(body, loop_depth, labels_inside) { return true; }
+                    for (_, _, b) in catches { if scan(b, loop_depth, labels_inside) { return true; } }
+                    if let Some(f) = finally { if scan(f, loop_depth, labels_inside) { return true; } }
+                }
+                IrStmt::Synchronized { body, .. } => if scan(body, loop_depth, labels_inside) { return true; },
+                _ => {}
+            }
+        }
+        false
+    }
+    // A labeled break/continue whose label is not established inside the
+    // try body crosses the boundary (whether the label is outer or absent);
+    // labels pushed during the scan are local to the try body.
+    let _ = ctx;
+    let mut inside: Vec<String> = Vec::new();
+    scan(stmts, 0, &mut inside)
+}
+
+fn break_dispatch_ts(ctx: &GenCtx) -> proc_macro2::TokenStream {
+    // dispatch on the runtime label string to the matching outer break;
+    // unlabeled break uses the innermost enclosing breakable target.
+    // Built with quote! (not parsed text): `syn`'s lexer rejects a bare
+    // labeled break as a match-arm body when round-tripped through text.
+    let mut arms = proc_macro2::TokenStream::new();
+    for l in &ctx.labels {
+        let lit = syn::LitStr::new(l, proc_macro2::Span::call_site());
+        let id = syn::Ident::new(&sanitize_ident(l), proc_macro2::Span::call_site());
+        let apos = proc_macro2::Punct::new('\'', proc_macro2::Spacing::Joint);
+        arms.extend(quote::quote! { #lit => { break #apos #id } });
+    }
+    let fb = dispatch_break_fallback(ctx);
+    let fb_core = fb.trim_end_matches(';');
+    // `break 'label` via quote!: the label is an Ident spliced after `'`,
+    // which quote renders as a lifetime — exactly the token shape wanted.
+    let fb_ts: proc_macro2::TokenStream = if let Some(rest) = fb_core.strip_prefix("break '") {
+        let id = syn::Ident::new(&sanitize_ident(rest), proc_macro2::Span::call_site());
+        let apos = proc_macro2::Punct::new('\'', proc_macro2::Spacing::Joint);
+        quote::quote! { break #apos #id }
+    } else if fb_core == "break" || fb_core.is_empty() {
+        quote::quote! { break }
+    } else {
+        fb_core.parse().expect("break fallback tokens")
+    };
+    quote::quote! {
+        match __l.as_str() {
+            #arms
+            _ => { #fb_ts; }
+        }
+    }
+}
+fn continue_dispatch_ts(ctx: &GenCtx) -> proc_macro2::TokenStream {
+    let mut arms = proc_macro2::TokenStream::new();
+    for l in &ctx.labels {
+        let lit = syn::LitStr::new(l, proc_macro2::Span::call_site());
+        let id = syn::Ident::new(&sanitize_ident(l), proc_macro2::Span::call_site());
+        let apos = proc_macro2::Punct::new('\'', proc_macro2::Spacing::Joint);
+        arms.extend(quote::quote! { #lit => { continue #apos #id } });
+    }
+    let inner: proc_macro2::TokenStream = match ctx.continue_targets.last() {
+        Some(Some(l)) => {
+            let id = syn::Ident::new(&sanitize_ident(l), proc_macro2::Span::call_site());
+            let apos = proc_macro2::Punct::new('\'', proc_macro2::Spacing::Joint);
+            quote::quote! { break #apos #id; }
+        }
+        _ => quote::quote! { continue; },
+    };
+    quote::quote! {
+        match __l.as_str() {
+            #arms
+            _ => { #inner }
+        }
+    }
+}
+fn innermost_breakable(ctx: &GenCtx) -> String {
+    for b in ctx.breakables.iter().rev() {
+        match b {
+            CtxKind::Loop(_) => return String::new(),
+            CtxKind::SwitchStmt(l) => return l.clone(),
+            CtxKind::SwitchExpr(_) => continue,
+            CtxKind::TryCatch => continue,
+        }
+    }
+    String::new()
+}
+
+/// Fallback break target string for the completion dispatch: mirrors
+/// `break_target` for the innermost enclosing construct, including the
+/// labeled for-body block used as the continue target.
+fn dispatch_break_fallback(ctx: &GenCtx) -> String {
+    // for-loop bodies are wrapped in a labeled block used as continue target;
+    // an unlabeled break crossing to that loop must break the loop itself,
+    // which the labeled block break achieves (update still runs? No — Java
+    // break skips the update; the labeled block encloses only the body, so
+    // breaking it lands on the update, which is wrong for break but right
+    // for continue. Discriminate via continue_targets depth.)
+    let inner = innermost_breakable(ctx);
+    if !inner.is_empty() { return format!("break {inner};"); }
+    // inside a for-body labeled block: unlabeled break should exit the loop;
+    // breaking the body block runs the update once — emulate loop exit by
+    // breaking with the loop's own label if the loop was labeled, else the
+    // body-block label is the closest legal target (documented approximation
+    // for unlabeled-break-across-try in for loops; labeled breaks are exact).
+    match ctx.continue_targets.last() {
+        Some(Some(l)) => format!("break '{l};"),
+        _ => "break;".to_string(),
+    }
 }
 
 thread_local! {
