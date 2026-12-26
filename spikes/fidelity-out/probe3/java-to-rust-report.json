@@ -1,0 +1,37 @@
+{
+  "build": {
+    "dependencies": [],
+    "encoding": "UTF-8",
+    "java_version": "21",
+    "main_class": null,
+    "modules": [
+      "app"
+    ]
+  },
+  "diagnostics": [
+    {
+      "code": "JTR-E0203",
+      "feature": null,
+      "message": "inconvertible cast Object -> Box",
+      "severity": "error",
+      "span": {
+        "col": 36,
+        "end": 98,
+        "file": 0,
+        "line": 3,
+        "start": 97
+      }
+    }
+  ],
+  "emitted_files": [
+    "spikes\\fidelity-out\\probe3\\src/main.rs",
+    "spikes\\fidelity-out\\probe3\\java_compat/Cargo.toml",
+    "spikes\\fidelity-out\\probe3\\java_compat/src/lib.rs",
+    "spikes\\fidelity-out\\probe3\\java_compat/JAVA_COMPAT_VERSION",
+    "spikes\\fidelity-out\\probe3\\Cargo.toml",
+    "spikes\\fidelity-out\\probe3\\Cargo.lock"
+  ],
+  "ir_schema_version": 1,
+  "tool": "Java.TO.Rust",
+  "version": "1.0.0"
+}

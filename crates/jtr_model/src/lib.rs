@@ -35,12 +35,13 @@ impl Diagnostic {
     }
 }
 
-pub const MAX_PROJECT_FILES: usize = 10_000;
-pub const MAX_PROJECT_BYTES: usize = 64 * 1024 * 1024;
-pub const MAX_FILE_BYTES: usize = 4 * 1024 * 1024;
-pub const MAX_NODES_PER_FILE: usize = 200_000;
-pub const MAX_DEPTH: usize = 128;
-pub const MAX_DIAGS_PER_FILE: usize = 64;
+// Frozen caps (diagnostics-verification-and-security.md §6, Gate 0-R).
+pub const MAX_PROJECT_FILES: usize = 20_000;
+pub const MAX_PROJECT_BYTES: usize = 512 * 1024 * 1024;
+pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_NODES_PER_FILE: usize = 2_000_000;
+pub const MAX_DEPTH: usize = 512;
+pub const MAX_DIAGS_PER_FILE: usize = 50;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum JType {

@@ -3,7 +3,10 @@
 //! This crate is the only one permitted to execute subprocesses.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+pub const CMD_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone)]
 pub struct VerifyOutcome {
@@ -15,13 +18,34 @@ pub struct VerifyOutcome {
 
 fn run(cmd: &mut Command, cwd: &Path) -> (bool, String) {
     cmd.current_dir(cwd);
-    match cmd.output() {
-        Ok(out) => {
-            let mut s = String::from_utf8_lossy(&out.stdout).to_string();
-            s.push_str(&String::from_utf8_lossy(&out.stderr));
-            (out.status.success(), s)
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null());
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => return (false, format!("spawn failed: {e}")),
+    };
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let out = child.wait_with_output().unwrap_or_else(|_| {
+                    std::process::Output { status, stdout: vec![], stderr: vec![] }
+                });
+                // wait_with_output after try_wait reaps; fall back to empty text
+                let mut s = String::from_utf8_lossy(&out.stdout).to_string();
+                s.push_str(&String::from_utf8_lossy(&out.stderr));
+                let _ = start;
+                return (status.success(), s);
+            }
+            Ok(None) => {
+                if start.elapsed() > CMD_TIMEOUT {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return (false, format!("command timed out after {}s", CMD_TIMEOUT.as_secs()));
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(e) => return (false, format!("wait failed: {e}")),
         }
-        Err(e) => (false, format!("spawn failed: {e}")),
     }
 }
 
@@ -61,8 +85,10 @@ pub fn differential_one(java_file: &Path, gen_dir: &Path, bin_name: &str) -> (bo
     else { (false, format!("stdout mismatch:\n--- java ---\n{jnorm}\n--- rust ---\n{rnorm}")) }
 }
 fn normalize(s: &str) -> String {
-    // binary stdout only; java run output captured may include nothing else.
-    s.trim_end_matches(['\r', '\n']).to_string()
+    // binary stdout only. Pre-registered normalization (freeze record):
+    // platform line endings only; no content normalization.
+    let lf = s.replace("\r\n", "\n").replace('\r', "\n");
+    lf.trim_end_matches('\n').to_string()
 }
 
 #[cfg(test)]
@@ -71,7 +97,8 @@ mod tests {
 
     #[test]
     fn normalize_trims_only_trailing_newlines() {
-        assert_eq!(normalize("a\nb\r\n"), "a\nb");
+        assert_eq!(normalize("a\r\nb\n"), "a\nb");
+        assert_eq!(normalize("a\rb\r\n"), "a\nb");
         assert_eq!(normalize(""), "");
         assert_eq!(normalize("x"), "x");
     }

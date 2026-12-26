@@ -237,9 +237,13 @@ pub fn parse_manifests(dir: &Path) -> (BuildModel, Vec<Diagnostic>) {
     model.encoding = "UTF-8".into();
     let mut diags = Vec::new();
     let pom = dir.join("pom.xml");
+    if pom.is_symlink() {
+        diags.push(Diagnostic::error("JTR-E0400", "pom.xml symlink refused", None));
+        return (model, diags);
+    }
     if pom.exists() {
         if let Ok(text) = std::fs::read_to_string(&pom) {
-            if text.contains("<!DOCTYPE") || text.contains("<!ENTITY") {
+            if text.contains("<!DOCTYPE") || text.contains("<!ENTITY") || text.contains("<![" ) {
                 diags.push(Diagnostic::error("JTR-E0400", "pom.xml with DTD/entities is rejected (XXE defense)", None));
                 return (model, diags);
             }
@@ -283,7 +287,14 @@ pub fn parse_manifests(dir: &Path) -> (BuildModel, Vec<Diagnostic>) {
         let gp = dir.join(gradle_name);
         if gp.exists() {
             if let Ok(text) = std::fs::read_to_string(&gp) {
-                // static declarative scan only; dynamic content -> diagnostic
+                // static declarative scan only (DEC-06); dynamic content diagnosed
+                let dynamic = ["ext.", "project(", "file(", "files(", "evaluate", "apply from:", "apply plugin:", "buildscript", "System.getenv", "new File", "GroovyShell"];
+                for d in dynamic {
+                    if text.contains(d) {
+                        diags.push(Diagnostic::error("JTR-E0400", format!("dynamic Gradle content '{d}' is outside the v1 static-declarative subset (DEC-06); supply an explicit mapping file"), None));
+                        break;
+                    }
+                }
                 for line in text.lines() {
                     let t = line.trim();
                     if (t.starts_with("implementation") || t.starts_with("api ") || t.starts_with("compileOnly"))
@@ -299,6 +310,27 @@ pub fn parse_manifests(dir: &Path) -> (BuildModel, Vec<Diagnostic>) {
     }
     model.modules.push(BuildModule { name: "app".into(), source_roots: vec!["src/main/java".into(), "src".into(), ".".into()], deps: vec![] });
     (model, diags)
+}
+
+/// DEC-05 Option A: a Java package spanning multiple build modules is
+/// diagnosed by default; merging requires an explicit allowlist entry
+/// (`module_merge_allowlist` in the build model). Returns diagnostics.
+pub fn check_split_packages(model: &BuildModel, package_modules: &[(String, String)]) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    if model.modules.len() <= 1 { return diags; }
+    let mut by_pkg: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for (pkg, module) in package_modules { by_pkg.entry(pkg.clone()).or_default().push(module.clone()); }
+    for (pkg, mods) in &by_pkg {
+        let uniq: std::collections::HashSet<&String> = mods.iter().collect();
+        if uniq.len() > 1 {
+            diags.push(Diagnostic::error(
+                "JTR-E0401",
+                format!("split package '{pkg}' spans modules {:?}; add an explicit merge-mapping allowlist entry (DEC-05 Option A)", uniq.iter().collect::<Vec<_>>()),
+                None,
+            ));
+        }
+    }
+    diags
 }
 
 fn quoted_coord(line: &str) -> Option<String> {
@@ -330,6 +362,33 @@ mod tests {
         let (_m, diags) = parse_manifests(&dir);
         assert!(diags.iter().any(|d| d.code == "JTR-E0400"), "expected XXE rejection: {diags:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dynamic_gradle_is_diagnosed() {
+        let dir = std::env::temp_dir().join("jtr-compat-test-gradle");
+        let _ = std::fs::create_dir_all(&dir);
+        std::fs::write(dir.join("build.gradle"), "dependencies { implementation ext.dep }\n").unwrap();
+        let (_m, diags) = parse_manifests(&dir);
+        assert!(diags.iter().any(|d| d.code == "JTR-E0400"), "expected dynamic-gradle diagnostic: {diags:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn split_package_diagnoses_by_default() {
+        let mut model = BuildModel::default();
+        model.modules = vec![
+            BuildModule { name: "api".into(), source_roots: vec![], deps: vec![] },
+            BuildModule { name: "impl".into(), source_roots: vec![], deps: vec![] },
+        ];
+        let pairs = vec![
+            ("com.example".to_string(), "api".to_string()),
+            ("com.example".to_string(), "impl".to_string()),
+            ("com.other".to_string(), "api".to_string()),
+        ];
+        let diags = check_split_packages(&model, &pairs);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "JTR-E0401");
     }
 
     #[test]

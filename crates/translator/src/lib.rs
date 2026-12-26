@@ -43,7 +43,7 @@ pub fn translate(doc: &IrDocument, prog: &ResolvedProgram) -> TranslateOutcome {
                 let path = module_path(&module.package, &class_simple);
                 let bin_name = sanitize_ty_name(&class_simple);
                 let static_calls: Vec<String> = module.types.iter()
-                    .filter(|t| t.initializers.iter().any(|i| i.is_static))
+                    .filter(|t| t.initializers.iter().any(|i| i.is_static) || t.fields.iter().any(|f| f.mods.iter().any(|m| m == "static") && f.init.is_some()))
                     .map(|t| format!("{}::java_static_init();", module_path(&module.package, t.qualified.rsplit('.').next().unwrap_or(&t.qualified))))
                     .collect();
                 binaries.push((bin_name, vec![pitem(&format!("fn main() {{ {} {path}::java_main(); }}", static_calls.join(" ")))]));
@@ -120,7 +120,7 @@ impl<'a> Translator<'a> {
             "java.lang.String" => "String".into(),
             "java.lang.Integer" | "java.lang.Long" | "java.lang.Double" | "java.lang.Float"
             | "java.lang.Boolean" | "java.lang.Character" | "java.lang.Byte" | "java.lang.Short" => base_rust_type(&JType::r#ref(qualified), self.prog),
-            "java.lang.Object" => "String".into(),
+            "java.lang.Object" => "Rc<dyn std::any::Any>".into(),
             "java.util.ArrayList" | "java.util.List" | "java.util.Collection" => {
                 let a = args.get(0).map(|t| self.stored_type(t)).unwrap_or_else(|| "i32".into());
                 format!("java_compat::JavaArrayList<{a}>")
@@ -232,7 +232,7 @@ impl<'a> Translator<'a> {
         let mut items = Vec::new();
         let simple = sanitize_ty_name(ty.qualified.rsplit('.').next().unwrap_or(&ty.qualified));
         let tparams_decl = if ty.type_params.is_empty() { String::new() } else {
-            format!("<{}>", ty.type_params.iter().map(|t| format!("{}: Clone + Default", sanitize_ty_name(&t.name))).collect::<Vec<_>>().join(", "))
+            format!("<{}>", ty.type_params.iter().map(|t| format!("{}: Clone + Default + 'static", sanitize_ty_name(&t.name))).collect::<Vec<_>>().join(", "))
         };
         let tparams_use = if ty.type_params.is_empty() { String::new() } else {
             format!("<{}>", ty.type_params.iter().map(|t| sanitize_ty_name(&t.name)).collect::<Vec<_>>().join(", "))
@@ -258,7 +258,8 @@ impl<'a> Translator<'a> {
             field_defs.push_str(&format!("pub {}: RefCell<{}>,\n", sanitize_ident(&f.name), ft));
         }
         items.push(pitem(&format!("pub struct {simple}{tparams_decl} {{ {field_defs} }}")));
-        // static fields as thread_locals
+        // static fields as thread_locals (+ once-only init guard)
+        items.push(pitem(&format!("thread_local! {{ pub static {}__STATIC_INITED: RefCell<bool> = const {{ RefCell::new(false) }}; }}", simple.to_uppercase())));
         for f in &ty.fields {
             if !f.mods.iter().any(|m| m == "static") { continue; }
             let ft = self.stored_type(&f.ty);
@@ -418,6 +419,21 @@ impl<'a> Translator<'a> {
             let mut dctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: false, continue_targets: vec![], in_trait: false, in_static: false };
             body.push_str(&self.default_ctor_body(ty, simple, tparams_use, &mut dctx));
         }
+        // java_super_ctor is always emitted: superclass chain → own field
+        // initializers → instance blocks (+ no-arg ctor body if one exists).
+        {
+            let mut sctx2 = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false };
+            let chain = self.super_ctor_body(ty, &mut sctx2);
+            let extra = if let Some(c0) = ctors.iter().find(|c| c.params.is_empty()) {
+                let skip = matches!(c0.body.get(0), Some(IrStmt::ExprStmt(e)) if matches!(&e.kind, IrExprKind::Call { invocation, .. } if invocation == "super"));
+                let bs: &[IrStmt] = if skip { &c0.body[1..] } else { &c0.body };
+                let mut x = String::new();
+                let mut cctx2 = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: !c0.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: c0.params.iter().map(|p| p.name.clone()).collect(), in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false };
+                for s in self.gen_stmts(bs, &mut cctx2) { x.push_str(&quote::ToTokens::to_token_stream(&s).to_string()); x.push_str(";\n"); }
+                x
+            } else { String::new() };
+            body.push_str(&format!("pub fn java_super_ctor(&self) {{ let this_rc = self; let this = self;\n{chain}{extra} }}\n"));
+        }
         if ctors.is_empty() {
             body.push_str(&format!("pub fn new() -> Rc<{simple}{tparams_use}> {{ Rc::new(Self::new_default()) }}\n"));
         } else {
@@ -426,15 +442,37 @@ impl<'a> Translator<'a> {
                 body.push_str(&self.gen_ctor(ty, simple, c, &cname));
             }
         }
-        // static initializer blocks -> java_static_init (called from main wrappers)
+        // static initializers (field inits + blocks, source order) -> java_static_init,
+        // guarded so each class initializes exactly once per process.
         {
-            let static_blocks: Vec<&IrInit> = ty.initializers.iter().filter(|i| i.is_static).collect();
-            if !static_blocks.is_empty() {
-                let mut sctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: false, continue_targets: vec![], in_trait: false, in_static: false };
+            let has_static_work = ty.initializers.iter().any(|i| i.is_static)
+                || ty.fields.iter().any(|f| f.mods.iter().any(|m| m == "static") && f.init.is_some());
+            if has_static_work {
+                let mut sctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: false, labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: vec![], in_ctor: false, continue_targets: vec![], in_trait: false, in_static: true };
                 let mut sbody = String::new();
+                // superclass static init first (Java <clinit> order)
+                for sup_q in self.super_chain(&ty.qualified).iter().rev() {
+                    let sup_simple = sanitize_ty_name(sup_q.rsplit('.').next().unwrap_or(sup_q));
+                    sbody.push_str(&format!("{sup_simple}::java_static_init();\n"));
+                }
+                let guard_name = format!("{}__STATIC_INITED", simple.to_uppercase());
+                sbody.push_str(&format!("if {}__STATIC_INITED.with(|c| *c.borrow()) {{ return; }}\n", simple.to_uppercase()));
+                sbody.push_str(&format!("{}__STATIC_INITED.with(|c| *c.borrow_mut() = true);\n", simple.to_uppercase()));
+                // static field initializers in declaration order
+                for f in &ty.fields {
+                    if !f.mods.iter().any(|m| m == "static") { continue; }
+                    if let Some(init) = &f.init {
+                        let s0 = expr_str(&self.gen_expr(init, &mut sctx));
+                        let (from_ty, to_ty) = (init.ty.clone(), f.ty.clone());
+                        let s = self.coerce_to(s0, &from_ty, &to_ty);
+                        sbody.push_str(&format!("{}__{}.with(|c| *c.borrow_mut() = {});\n", simple.to_uppercase(), sanitize_ident(&f.name).to_uppercase(), s));
+                    }
+                }
+                let static_blocks: Vec<&IrInit> = ty.initializers.iter().filter(|i| i.is_static).collect();
                 for init in &static_blocks {
                     for s in self.gen_stmts(&init.body, &mut sctx) { sbody.push_str(&quote::ToTokens::to_token_stream(&s).to_string()); sbody.push_str(";\n"); }
                 }
+                let _ = guard_name;
                 body.push_str(&format!("pub fn java_static_init() {{ {sbody} }}\n"));
             }
         }
@@ -472,7 +510,7 @@ impl<'a> Translator<'a> {
         };
         if !chain_has("toString") { body.push_str(&format!("pub fn java_toString(&self) -> String {{ \"{simple}\".to_string() }}\n")); }
         if !chain_has("hashCode") { body.push_str("pub fn java_hashCode(&self) -> i32 { java_compat::identity_hash(std::ptr::addr_of!(*self) as *const () as usize) }\n"); }
-        if !chain_has("equals") { body.push_str("pub fn java_equals(&self, other: &Self) -> bool { std::ptr::eq(self, other) }\n"); }
+        if !chain_has("equals") { body.push_str("pub fn java_equals(&self, other: &dyn std::any::Any) -> bool { matches!(other.downcast_ref::<Self>(), Some(o) if std::ptr::eq(self, o)) }\n"); }
         items.push(pitem(&format!("impl{tparams_decl} {simple}{tparams_use} {{ {body} }}")));
         items
     }
@@ -483,33 +521,98 @@ impl<'a> Translator<'a> {
         IR_REGISTRY.with(|r| r.borrow().iter().find(|t| t.qualified == qualified).cloned())
     }
     fn default_ctor_body(&mut self, ty: &IrTypeDecl, simple: &str, tparams_use: &str, ctx: &mut GenCtx) -> String {
+        ctx.in_static = true;
+        // Raw allocation only (no user-code side effects): Java-default field
+        // values, superclass embedded raw. Field initializers, instance
+        // blocks, and ctor bodies run via java_super_ctor / explicit ctors,
+        // in Java order, exactly once.
         let mut fields_init = String::new();
         if let Some(sup) = &ty.extends {
             let sup_q = sup.type_name();
             let sup_simple = sanitize_ty_name(sup_q.rsplit('.').next().unwrap_or(&sup_q));
-            fields_init.push_str(&format!("super_: RefCell::new({sup_simple}::new_default()),"));
+            fields_init.push_str(&format!("super_: RefCell::new({sup_simple}::new_raw()),"));
         }
         for f in &ty.fields {
             if f.mods.iter().any(|m| m == "static") { continue; }
-            let ft = self.stored_type(&f.ty);
-            let _ = ft;
-            let init = f.init.as_ref().map(|e| { let s = expr_str(&self.gen_expr(e, ctx)); let from = e.ty.clone(); let to = f.ty.clone(); self.widen_expr(s, &from, &to) }).unwrap_or_else(|| default_expr_for(&f.ty, self));
+            let init = default_expr_for(&f.ty, self);
             fields_init.push_str(&format!("{}: RefCell::new({init}),", sanitize_ident(&f.name)));
         }
         let lit_path = if tparams_use.is_empty() { simple.to_string() } else { format!("{simple}::{tparams_use}") };
-        format!("pub fn new_default() -> {simple}{tparams_use} {{ {lit_path} {{ {fields_init} }} }}\n")
+        format!("pub fn new_raw() -> {simple}{tparams_use} {{ {lit_path} {{ {fields_init} }} }}\n\
+                 pub fn new_default() -> {simple}{tparams_use} {{ let __r = Self::new_raw(); __r.java_super_ctor(); __r }}\n")
+    }
+    /// Java-order instance initialization for the implicit/explicit super
+    /// path: superclass ctor (recursively) → own field initializers →
+    /// instance blocks. Explicit ctor bodies run afterwards in `new*`.
+    fn super_ctor_body(&mut self, ty: &IrTypeDecl, ctx: &mut GenCtx) -> String {
+        let mut s = String::new();
+        if let Some(sup) = &ty.extends {
+            let sup_q = sup.type_name();
+            let sup_simple = sanitize_ty_name(sup_q.rsplit('.').next().unwrap_or(&sup_q));
+            if self.find_ir_type(&sup_q).is_some() {
+                s.push_str(&format!("{sup_simple}::java_super_ctor(&self.super_.borrow());\n"));
+            }
+        }
+        for f in &ty.fields {
+            if f.mods.iter().any(|m| m == "static") { continue; }
+            if let Some(init) = &f.init {
+                let s0 = expr_str(&self.gen_expr(init, ctx));
+                let (from_ty, to_ty) = (init.ty.clone(), f.ty.clone());
+                let v = self.coerce_to(s0, &from_ty, &to_ty);
+                s.push_str(&format!("*self.{}.borrow_mut() = {};\n", sanitize_ident(&f.name), v));
+            }
+        }
+        for init in ty.initializers.iter().filter(|i| !i.is_static) {
+            for st in self.gen_stmts(&init.body, ctx) {
+                s.push_str(&quote::ToTokens::to_token_stream(&st).to_string());
+                s.push_str(";\n");
+            }
+        }
+        s
+    }
+    /// Java constructor prologue for `self` (an `Rc<Self>` handle already
+    /// built by new_default): superclass explicit ctor, then this class's
+    /// instance initializer blocks. Field initializers already ran in
+    /// new_default (declaration order).
+    fn ctor_prologue(&mut self, ty: &IrTypeDecl, ctor: &IrMethod, ctx: &mut GenCtx) -> String {
+        let mut pro = String::new();
+        // explicit super(...) call is the first statement of the ctor body
+        let mut start = 0usize;
+        if let Some(first) = ctor.body.get(0) {
+            if let IrStmt::ExprStmt(e) = first {
+                if let IrExprKind::Call { invocation, .. } = &e.kind {
+                    if invocation == "super" {
+                        let ev = self.gen_expr(e, ctx);
+                        pro.push_str(&format!("{};\n", expr_str(&ev)));
+                        start = 1;
+                    }
+                }
+            }
+        }
+        if start == 0 {
+            // implicit super(): run the superclass constructor chain
+            // (super_ctor_body inlines fields+blocks; explicit ctors use
+            // java_super_ctor via their own prologue).
+            pro.push_str(&self.super_ctor_body(ty, ctx));
+        }
+        let _ = start;
+        pro
     }
     fn gen_ctor(&mut self, ty: &IrTypeDecl, simple: &str, ctor: &IrMethod, cname: &str) -> String {
         let params_decl: Vec<String> = ctor.params.iter().map(|p| format!("mut {}: {}", sanitize_ident(&p.name), self.handle_type(&p.ty))).collect();
         let mut body = String::new();
         body.push_str(&format!("pub fn {cname}({}) -> Rc<Self> {{\n", params_decl.join(", ")));
-        body.push_str(&format!("let this_rc: Rc<Self> = Rc::new(Self::new_default());\n"));
-        // field initializers in source order (instance initializers + field inits), then ctor body with `this` = this_rc
-        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: !ctor.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: ctor.params.iter().map(|p| p.name.clone()).collect(), in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false };
-        for p in &ctor.params { let _ = p; }
+        body.push_str("let this_rc: Rc<Self> = Rc::new(Self::new_raw());\n");
         body.push_str("let this = this_rc.clone();\n");
-        // bind params as temps already named; statements:
-        let stmts = self.gen_stmts(&ctor.body, &mut ctx);
+        let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: vec![], ret_ty: JType::Void, throws: !ctor.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: ctor.params.iter().map(|p| p.name.clone()).collect(), in_ctor: true, continue_targets: vec![], in_trait: false, in_static: false };
+        // Java order: super() [explicit, or implicit no-arg superclass ctor],
+        // then instance initializer blocks, then ctor body. The prologue is
+        // expressed against `this_rc` (an Rc handle), not `self`.
+        let pro = self.ctor_prologue(ty, ctor, &mut ctx);
+        body.push_str(&pro.replace("self.", "this_rc."));
+        let skip_first = matches!(ctor.body.get(0), Some(IrStmt::ExprStmt(e)) if matches!(&e.kind, IrExprKind::Call { invocation, .. } if invocation == "super"));
+        let body_stmts: &[IrStmt] = if skip_first { &ctor.body[1..] } else { &ctor.body };
+        let stmts = self.gen_stmts(body_stmts, &mut ctx);
         for s in &stmts { body.push_str(&quote::ToTokens::to_token_stream(s).to_string()); body.push_str(";\n"); }
         body.push_str("this_rc\n}\n");
         body
@@ -529,7 +632,16 @@ impl<'a> Translator<'a> {
         let is_static = m.mods.iter().any(|x| x == "static");
         let name = sanitize_ident(&m.name);
         let generics = if m.type_params.is_empty() { String::new() } else { format!("<{}>", m.type_params.iter().map(|t| format!("{}: Clone", sanitize_ty_name(&t.name))).collect::<Vec<_>>().join(", ")) };
-        let params_decl: Vec<String> = if m.name == "main" && is_static { vec![] } else { m.params.iter().map(|p| format!("mut {}: {}", sanitize_ident(&p.name), self.handle_type(&p.ty))).collect() };
+        let params_decl: Vec<String> = if m.name == "main" && is_static { vec![] } else {
+            m.params.iter().map(|p| {
+                if m.name == "equals" && (p.ty.type_name() == "java.lang.Object" || p.ty.simple_name() == "Object") {
+                    // equals(Object) override: accept the erased handle, downcast at entry
+                    format!("mut {}: Rc<dyn std::any::Any>", sanitize_ident(&p.name))
+                } else {
+                    format!("mut {}: {}", sanitize_ident(&p.name), self.handle_type(&p.ty))
+                }
+            }).collect()
+        };
         let ret = self.wrap_ret(&m.ret, m);
         let mut ctx = GenCtx { owner: ty.qualified.clone(), type_params: ty.type_params.iter().map(|t| t.name.clone()).collect(), method_params: m.type_params.iter().map(|t| t.name.clone()).collect(), ret_ty: m.ret.clone(), throws: !m.throws.is_empty(), labels: vec![], breakables: vec![], in_try_closure: false, fresh: 0, locals: m.params.iter().map(|p| p.name.clone()).collect(), in_ctor: false, continue_targets: vec![], in_trait: false, in_static: is_static };
         let self_param = if is_static { String::new() } else { "&self".to_string() };
@@ -541,6 +653,30 @@ impl<'a> Translator<'a> {
         for s in &body_stmts { body.push_str(&quote::ToTokens::to_token_stream(s).to_string()); body.push_str(";\n"); }
         if m.ret == JType::Void && !m.throws.is_empty() { body.push_str("Ok(())\n"); }
         format!("pub fn java_{name}{generics}({}) -> {ret} {{ {body} }}\n", sig_params.join(", "))
+    }
+
+    fn is_object_ty(&self, t: &JType) -> bool {
+        t.type_name() == "java.lang.Object" || (t.simple_name() == "Object" && !self.prog.types.contains_key(&t.type_name()))
+    }
+    fn coerce_to(&self, s: String, from: &JType, to: &JType) -> String {
+        if self.is_object_ty(to) && !self.is_object_ty(from) {
+            // Box as the concrete value type erased to dyn Any. Rc values
+            // coerce directly; String/primitive values need Rc::new.
+            let concrete = self.handle_type(from);
+            if concrete.starts_with("Rc<") {
+                return format!("{{ let __c: Rc<dyn std::any::Any> = ({s}).clone(); __c }}");
+            }
+            return format!("{{ let __c: Rc<dyn std::any::Any> = Rc::new(({s}).clone()); __c }}");
+        }
+        if self.is_object_ty(from) && !self.is_object_ty(to) {
+            let concrete = self.handle_type(to);
+            if concrete.starts_with("Rc<") {
+                let inner = concrete.trim_start_matches("Rc<").trim_end_matches('>');
+                return format!("{{ let __a: Rc<dyn std::any::Any> = ({s}).clone(); Rc::downcast::<{inner}>(__a).unwrap_or_else(|_| panic!(\"java.lang.ClassCastException\")) }}");
+            }
+            return format!("{{ let __a: Rc<dyn std::any::Any> = ({s}).clone(); (*Rc::downcast::<{concrete}>(__a).unwrap_or_else(|_| panic!(\"java.lang.ClassCastException\"))).clone() }}");
+        }
+        self.widen_expr(s, from, to)
     }
 
     fn widen_expr(&self, s: String, from: &JType, to: &JType) -> String {
@@ -555,6 +691,10 @@ impl<'a> Translator<'a> {
             "float" if matches!(fp, "byte" | "short" | "int" | "long" | "char") => Some("f32"),
             "long" if matches!(fp, "byte" | "short" | "int" | "char") => Some("i64"),
             "int" if matches!(fp, "byte" | "short" | "char") => Some("i32"),
+            // constant narrowing to byte/short/char: cast the int value down
+            "byte" if fp == "int" || fp == "char" => Some("i8"),
+            "short" if fp == "int" || fp == "char" => Some("i16"),
+            "char" if fp == "int" => Some("u16"),
             _ => None,
         };
         match target { Some(t) => format!("({s} as {t})"), None => s }
@@ -577,7 +717,7 @@ impl<'a> Translator<'a> {
                         let ev = self.gen_expr(e, ctx);
                         let ev_s = expr_str(&ev);
                         let ev_s = if rt.starts_with("Rc<") && !ev_s.starts_with("Rc::new") { format!("({ev_s}).clone()") } else { ev_s };
-                        let ev_s = self.widen_expr(ev_s, &e.ty, ty);
+                        let ev_s = self.coerce_to(ev_s, &e.ty, ty);
                         vec![syn::parse_str(&format!("let mut {}: {} = {};", sanitize_ident(name), rt, ev_s)).unwrap()]
                     }
                     None => vec![syn::parse_str(&format!("let mut {}: {} = Default::default();", sanitize_ident(name), rt)).unwrap()],
@@ -648,7 +788,7 @@ impl<'a> Translator<'a> {
                     None => vec![syn::parse_str(if ctx.throws { "return Ok(());" } else { "return;" }).unwrap()],
                     Some(e) => {
                         let ev = self.gen_expr(e, ctx);
-                        let ev_s = self.widen_expr(expr_str(&ev), &e.ty, &ctx.ret_ty.clone());
+                        let ev_s = self.coerce_to(expr_str(&ev), &e.ty, &ctx.ret_ty.clone());
                         if ctx.throws { vec![syn::parse_str(&format!("return Ok({ev_s});")).unwrap()] }
                         else { vec![syn::parse_str(&format!("return {ev_s};")).unwrap()] }
                     }
@@ -713,11 +853,17 @@ impl<'a> Translator<'a> {
             return pe(&format!("Some({})", expr_str(recv)));
         }
         if let JType::Ref { qualified, .. } = ty {
-            if qualified == "java.lang.String" {
+            if qualified == "java.lang.String" || qualified == "String" {
+                if self.is_object_ty(&recv_e.ty) {
+                    return pe(&format!("{{ let __a: Rc<dyn std::any::Any> = ({}).clone(); (Rc::downcast::<String>(__a).ok().map(|__r| (*__r).clone())) }}", expr_str(recv)));
+                }
                 return pe(&format!("Some({}.to_string())", expr_str(recv)));
             }
             let simple = sanitize_ty_name(qualified.rsplit('.').next().unwrap_or(qualified));
             let _ = target_simple;
+            if self.is_object_ty(&recv_e.ty) {
+                return pe(&format!("{{ let __a: Rc<dyn std::any::Any> = ({}).clone(); Rc::downcast::<{simple}>(__a).ok() }}", expr_str(recv)));
+            }
             return pe(&format!("java_compat::downcast_rc::<{simple}>({})", expr_str(recv)));
         }
         pe(&format!("Some({})", expr_str(recv)))
@@ -725,7 +871,7 @@ impl<'a> Translator<'a> {
 
     fn gen_assign_stmt(&mut self, place: &IrExpr, value: &IrExpr, ctx: &mut GenCtx) -> Vec<syn::Stmt> {
         let v = self.gen_expr(value, ctx);
-        let val_s = expr_str(&v);
+        let val_s = self.coerce_to(expr_str(&v), &value.ty, &place.ty);
         match &place.kind {
             IrExprKind::Local(name) => {
                 if self.is_field_of_owner(name, ctx) && !ctx.locals.iter().any(|l| l == name) {
@@ -767,23 +913,24 @@ impl<'a> Translator<'a> {
             || self.super_chain(&ctx.owner).iter().any(|q| self.prog.types.get(q).map(|i| i.fields.iter().any(|f| f.name == name)).unwrap_or(false))
     }
     fn gen_compound_stmt(&mut self, op: &str, place: &IrExpr, value: &IrExpr, ctx: &mut GenCtx) -> Vec<syn::Stmt> {
-        // evaluate place once into temp via read, compute, assign — simplified for Local places (corpus form)
+        // Java compound assignment: E1 op= E2 ≡ E1 = (T)((E1) op (E2)) with
+        // binary numeric promotion, then a cast back to T (wrapping for int/long).
+        let oper = match op { "+=" => "+", "-=" => "-", "*=" => "*", "/=" => "/", "%=" => "%", "&=" => "&", "|=" => "|", "^=" => "^", _ => "+" };
         if let IrExprKind::Local(name) = &place.kind {
             let v = self.gen_expr(value, ctx);
-            let oper = match op { "+=" => "+", "-=" => "-", "*=" => "*", "/=" => "/", "%=" => "%", _ => "+" };
-            let wrap = matches!(value.ty, JType::Primitive(_));
-            let _ = wrap;
+            let vs = expr_str(&v);
             let n = sanitize_ident(name);
+            let promoted = compound_promoted(&place.ty, &value.ty);
+            let new_s = compound_new_value(&n, &vs, oper, &promoted, &place.ty, &value.ty);
             if self.is_field_of_owner(name, ctx) {
                 let base = if ctx.in_ctor { "this" } else { "self" };
-                return vec![syn::parse_str(&format!("{{ let __cur = {base}.{n}.borrow().clone(); *{base}.{n}.borrow_mut() = __cur {oper} {}; }}", expr_str(&v))).unwrap()];
+                return vec![syn::parse_str(&format!("*{{{base}.{n}.borrow_mut()}} = {};", new_s)).unwrap()];
             }
-            return vec![syn::parse_str(&format!("{n} = {n} {oper} {};", expr_str(&v))).unwrap()];
+            return vec![syn::parse_str(&format!("{n} = {};", new_s)).unwrap()];
         }
         let v = self.gen_expr(value, ctx);
         let p = self.gen_expr(place, ctx);
-        let oper = match op { "+=" => "+", "-=" => "-", "*=" => "*", "/=" => "/", "%=" => "%", _ => "+" };
-        vec![syn::parse_str(&format!("{{ let __cur = {}; let __nv = __cur {oper} {}; }}", expr_str(&p), expr_str(&v))).unwrap()]
+        vec![syn::parse_str(&format!("{{ let __cur = {}; let __nv = __cur {oper} {}; let _ = __nv; }}", expr_str(&p), expr_str(&v))).unwrap()]
     }
     fn assign_place_str(&self, _p: &syn::Expr, _ctx: &GenCtx, _v: &str) -> String { String::new() }
 
@@ -986,6 +1133,7 @@ impl<'a> Translator<'a> {
             IrExprKind::SuperThis => pe("self.super_.borrow()"),
             IrExprKind::FieldAccess { target, name, .. } => self.gen_field_access(target, name, e, ctx),
             IrExprKind::StaticField { owner, name } => {
+                if let Some(v) = builtin_const_value(owner, name) { return pe(&v); }
                 let o = sanitize_ty_name(owner.rsplit('.').next().unwrap_or(owner));
                 pe(&format!("{}__{}.with(|c| c.borrow().clone())", o.to_uppercase(), sanitize_ident(name).to_uppercase()))
             }
@@ -1017,7 +1165,8 @@ impl<'a> Translator<'a> {
                 }
                 if let Some(tv) = self.prog.types.get(&target_q) {
                     let _ = tv;
-                    return pe(&format!("java_compat::instanceof_check::<{}>({})", sanitize_ty_name(target_q.rsplit('.').next().unwrap_or(&target_q)), expr_str(&recv)));
+                    let simple = sanitize_ty_name(target_q.rsplit('.').next().unwrap_or(&target_q));
+                    return pe(&format!("java_compat::instanceof_check::<{}>(&*({}))", simple, expr_str(&recv)));
                 }
                 pe(&format!("{{ let _ = {}; false }}", expr_str(&recv)))
             }
@@ -1102,6 +1251,7 @@ impl<'a> Translator<'a> {
                 if self.prog.types.contains_key(&q) {
                     if let Some(f) = self.prog.all_fields_of(self.prog, &q).into_iter().find(|f| f.name == name) {
                         if f.mods.iter().any(|m| m == "static") {
+                            if let Some(v) = builtin_const_value(&q, name) { return pe(&v); }
                             let o = sanitize_ty_name(q.rsplit('.').next().unwrap_or(&q));
                             return pe(&format!("{}__{}.with(|c| c.borrow().clone())", o.to_uppercase(), sanitize_ident(name).to_uppercase()));
                         }
@@ -1125,24 +1275,42 @@ impl<'a> Translator<'a> {
     fn gen_cast(&mut self, ty: &JType, expr: &IrExpr, ctx: &mut GenCtx) -> syn::Expr {
         let inner = self.gen_expr(expr, ctx);
         let from = expr.ty.clone();
+        let inner_s = expr_str(&inner);
         if ty.is_primitive() || from.is_primitive() {
             let rt = base_rust_type(ty, self.prog);
-            return pe(&format!("({} as {})", expr_str(&inner), rt));
+            return pe(&format!("({} as {})", inner_s, rt));
         }
         if from == *ty { return inner; }
         let target_q = ty.erasure().type_name();
+        let from_q = from.erasure().type_name();
+        // Object-typed targets/values: model as Rc<dyn Any>
+        if target_q == "java.lang.Object" || target_q == "Object" {
+            let concrete = self.handle_type(&from);
+            if concrete.starts_with("Rc<") {
+                return pe(&format!("{{ let __c: Rc<dyn std::any::Any> = ({}).clone(); __c }}", inner_s));
+            }
+            return pe(&format!("{{ let __c: Rc<dyn std::any::Any> = Rc::new(({}).clone()); __c }}", inner_s));
+        }
+        if from_q == "java.lang.Object" || from_q == "Object" {
+            let concrete = self.handle_type(ty);
+            if concrete.starts_with("Rc<") {
+                let inner_ty = concrete.trim_start_matches("Rc<").trim_end_matches('>');
+                return pe(&format!("{{ let __a: Rc<dyn std::any::Any> = {}; Rc::downcast::<{}>(__a.clone()).unwrap_or_else(|_| panic!(\"java.lang.ClassCastException\")) }}", inner_s, inner_ty));
+            }
+            return pe(&format!("{{ let __a: Rc<dyn std::any::Any> = {}; (*Rc::downcast::<{}>(__a.clone()).unwrap_or_else(|_| panic!(\"java.lang.ClassCastException\"))).clone() }}", inner_s, concrete));
+        }
         if self.is_dyn_type(&from.erasure().type_name()) {
             // downcast Rc<dyn> to concrete Rc<Struct>
             let simple = sanitize_ty_name(target_q.rsplit('.').next().unwrap_or(&target_q));
             if self.is_dyn_type(&target_q) {
-                return pe(&format!("{{ let __c = {}; __c }}", expr_str(&inner)));
+                return pe(&format!("{{ let __c = {}; __c }}", inner_s));
             }
-            return pe(&format!("java_compat::cast_rc::<{simple}>({})", expr_str(&inner)));
+            return pe(&format!("java_compat::cast_rc::<{simple}>({})", inner_s));
         }
         // concrete -> supertype: clone with dyn coercion via annotation in block
         if self.is_dyn_type(&target_q) {
             let tn = trait_name(&target_q);
-            return pe(&format!("{{ let __c: Rc<dyn {tn}> = {}; __c }}", expr_str(&inner)));
+            return pe(&format!("{{ let __c: Rc<dyn {tn}> = {}; __c }}", inner_s));
         }
         inner
     }
@@ -1227,6 +1395,9 @@ impl<'a> Translator<'a> {
                     pe(&format!("java_compat::string_equals(&({ls_raw}), &({rs_raw}))"))
                 } else if promoted.is_some() {
                     pe(&format!("({ls} == {rs})"))
+                } else if matches!(lt, JType::Ref { .. }) || matches!(lt, JType::Array(_)) {
+                    // reference identity (Rc handles): pointer equality
+                    pe(&format!("Rc::ptr_eq(&({ls_raw}), &({rs_raw}))"))
                 } else {
                     pe(&format!("({ls_raw} == {rs_raw})"))
                 }
@@ -1236,6 +1407,8 @@ impl<'a> Translator<'a> {
                     pe(&format!("!java_compat::string_equals(&({ls_raw}), &({rs_raw}))"))
                 } else if promoted.is_some() {
                     pe(&format!("({ls} != {rs})"))
+                } else if matches!(lt, JType::Ref { .. }) || matches!(lt, JType::Array(_)) {
+                    pe(&format!("!Rc::ptr_eq(&({ls_raw}), &({rs_raw}))"))
                 } else {
                     pe(&format!("({ls_raw} != {rs_raw})"))
                 }
@@ -1646,7 +1819,11 @@ impl<'a> Translator<'a> {
                 }
             }
         }
-        let arg_strs: Vec<String> = args.iter().map(|a| expr_str(&self.gen_expr(a, ctx))).collect();
+        let obj_ty = JType::r#ref("java.lang.Object");
+        let arg_strs: Vec<String> = args.iter().map(|a| {
+            let s = expr_str(&self.gen_expr(a, ctx));
+            if method_name == "equals" { self.coerce_to(s, &a.ty, &obj_ty) } else { s }
+        }).collect();
         // StringBuilder append chain flattening (IR desugar of string +)
         if method_name == "append" {
             if let Some(r) = receiver {
@@ -1680,6 +1857,9 @@ impl<'a> Translator<'a> {
                     }
                     let mname = if method_name == "<init>" { "new".to_string() } else { format!("java_{}", sanitize_ident(&method_name)) };
                     let target_is_static = self.prog.types.get(owner_q).map(|info| info.methods.iter().any(|mm| mm.name == method_name && mm.mods.iter().any(|x| x == "static"))).unwrap_or(false);
+                    if target_is_static {
+                        return pe(&format!("{simple}::java_{}({})", sanitize_ident(&method_name), arg_strs.join(", ")));
+                    }
                     if !target_is_static && method_name != "<init>" && invocation != "super"
                         && (owner_q == ctx.owner || self.super_chain(&ctx.owner).iter().any(|s| s == owner_q)) {
                         if ctx.in_trait {
@@ -1711,10 +1891,17 @@ impl<'a> Translator<'a> {
             if ctx.in_trait {
                 return pe(&format!("self.{}({})", sanitize_ident(&method_name), arg_strs.join(", ")));
             }
-            if ctx.in_ctor {
-                return pe(&format!("this.java_{}({})", sanitize_ident(&method_name), arg_strs.join(", ")));
-            }
-            if ctx.in_static {
+            if ctx.in_ctor || ctx.in_static {
+                // static methods of the enclosing type are associated fns;
+                // instance methods from a ctor go through `this`
+                let is_static_m = self.prog.types.get(&ctx.owner).map(|info| info.methods.iter().any(|mm| mm.name == method_name && mm.mods.iter().any(|x| x == "static"))).unwrap_or(false);
+                if is_static_m {
+                    let cur = sanitize_ty_name(ctx.owner.rsplit('.').next().unwrap_or(&ctx.owner));
+                    return pe(&format!("{cur}::java_{}({})", sanitize_ident(&method_name), arg_strs.join(", ")));
+                }
+                if ctx.in_ctor {
+                    return pe(&format!("this.java_{}({})", sanitize_ident(&method_name), arg_strs.join(", ")));
+                }
                 let cur = sanitize_ty_name(ctx.owner.rsplit('.').next().unwrap_or(&ctx.owner));
                 return pe(&format!("{cur}::java_{}({})", sanitize_ident(&method_name), arg_strs.join(", ")));
             }
@@ -1774,8 +1961,10 @@ impl<'a> Translator<'a> {
                 let helper = print_helper(&a.ty, is_println);
                 let arg_s = if helper.ends_with("_obj") {
                     self.obj_ref_str(&arg_strs[0], &a.ty)
-                } else if a.ty == JType::r#ref("java.lang.String") {
+                } else if a.ty == JType::r#ref("java.lang.String") || (matches!(&a.ty, JType::Ref { qualified, .. } if qualified == "String")) {
                     format!("&({})", arg_strs[0])
+                } else if matches!(&a.ty, JType::Primitive(p) if p == "byte" || p == "short") {
+                    format!("({} as i32)", arg_strs[0])
                 } else { arg_strs[0].clone() };
                 pe(&format!("java_compat::{}({})", helper, arg_s))
             }
@@ -1944,6 +2133,59 @@ impl<'a> Translator<'a> {
 }
 
 fn prim_t(n: &str) -> JType { JType::prim(n) }
+
+fn compound_promoted(place_ty: &JType, value_ty: &JType) -> &'static str {
+    let pn = |t: &JType| -> String { if let JType::Primitive(p) = t { p.clone() } else { String::new() } };
+    let a = pn(place_ty); let b = pn(value_ty);
+    if a == "double" || b == "double" { "f64" }
+    else if a == "float" || b == "float" { "f32" }
+    else if a == "long" || b == "long" { "i64" }
+    else { "i32" }
+}
+
+/// `lhs` is the (already generated) place expression text, `rhs` the value
+/// expression text. Returns `(promoted_op) as place_rust_type`.
+fn compound_new_value(lhs: &str, rhs: &str, oper: &str, promoted: &str, place_ty: &JType, _value_ty: &JType) -> String {
+    let cast_back = match place_ty {
+        JType::Primitive(p) => match p.as_str() {
+            "byte" => "i8", "short" => "i16", "int" => "i32", "long" => "i64",
+            "char" => "u16", "float" => "f32", "double" => "f64", "boolean" => "bool",
+            _ => "i32",
+        },
+        _ => promoted,
+    };
+    let l = format!("({lhs} as {promoted})");
+    let r = format!("({rhs} as {promoted})");
+    let core = match (oper, promoted) {
+        (_, "f64") | (_, "f32") => format!("({l} {oper} {r})"),
+        ("/", "i64") => format!("java_compat::div_long({l}, {r}).unwrap()"),
+        ("/", _) => format!("java_compat::div_int({l}, {r}).unwrap()"),
+        ("%", "i64") => format!("java_compat::rem_long({l}, {r}).unwrap()"),
+        ("%", _) => format!("java_compat::rem_int({l}, {r}).unwrap()"),
+        ("+", _) => format!("{l}.wrapping_add({r})"),
+        ("-", _) => format!("{l}.wrapping_sub({r})"),
+        ("*", _) => format!("{l}.wrapping_mul({r})"),
+        _ => format!("({l} {oper} {r})"),
+    };
+    if cast_back == promoted { core } else { format!("({core} as {cast_back})") }
+}
+
+/// Compile-time values for the JDK wrapper constants in the v1 Tier-1 set.
+fn builtin_const_value(owner: &str, name: &str) -> Option<String> {
+    let (min, max, suffix): (String, String, &str) = match owner {
+        "java.lang.Integer" => ("-2147483648i32".into(), "2147483647i32".into(), "i32"),
+        "java.lang.Long" => ("-9223372036854775808i64".into(), "9223372036854775807i64".into(), "i64"),
+        "java.lang.Short" => ("-32768i16".into(), "32767i16".into(), "i16"),
+        "java.lang.Byte" => ("-128i8".into(), "127i8".into(), "i8"),
+        "java.lang.Character" => ("0u16".into(), "65535u16".into(), "u16"),
+        "java.lang.Double" => ("f64::MIN".into(), "f64::MAX".into(), "f64"),
+        "java.lang.Float" => ("f32::MIN".into(), "f32::MAX".into(), "f32"),
+        "java.lang.Boolean" => ("false".into(), "true".into(), "bool"),
+        _ => return None,
+    };
+    let _ = suffix;
+    match name { "MIN_VALUE" => Some(min), "MAX_VALUE" => Some(max), _ => None }
+}
 fn expr_str(e: &syn::Expr) -> String { quote::ToTokens::to_token_stream(e).to_string() }
 fn synexpr(e: syn::Expr) -> syn::Expr { e }
 fn stmts_to_string(stmts: &[syn::Stmt]) -> String {
@@ -1997,7 +2239,7 @@ fn print_helper(ty: &JType, println: bool) -> String {
             "int" => "int", "long" => "long", "double" => "double", "float" => "float",
             "boolean" => "bool", "char" => "char", _ => "int",
         },
-        JType::Ref { qualified, .. } if qualified == "java.lang.String" => "str",
+        JType::Ref { qualified, .. } if qualified == "java.lang.String" || qualified == "String" => "str",
         _ => "obj",
     };
     format!("{}_{}", if println { "println" } else { "print" }, base)

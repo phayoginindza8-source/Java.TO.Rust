@@ -1,0 +1,9 @@
+[package]
+name = "probe_cast2"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+java_compat = { path = "java_compat" }
+
+[workspace]

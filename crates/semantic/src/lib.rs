@@ -132,7 +132,7 @@ pub fn builtin_catalog() -> HashMap<String, TypeInfo> {
     let ps = "java.io.PrintStream";
     let mut psi = TypeInfo::empty(ps, TypeKind::Class, true);
     let mut pm = Vec::new();
-    for t in [refr(s), prim("int"), prim("long"), prim("double"), prim("boolean"), prim("char"), refr(obj)] {
+    for t in [refr(s), prim("int"), prim("long"), prim("double"), prim("boolean"), prim("char"), prim("byte"), prim("short"), prim("float"), refr(obj)] {
         pm.push(msig(ps, "print", JType::Void, &[t.clone()])); pm.push(msig(ps, "println", JType::Void, &[t]));
     }
     pm.push(msig(ps, "println", JType::Void, &[]));
@@ -160,6 +160,8 @@ pub fn builtin_catalog() -> HashMap<String, TypeInfo> {
             msig(q, "toString", refr(s), &[]),
         ];
         wi.methods.retain(|mm| !(mm.name == format!("{p}Value") && p == "int" && mm.name != "intValue"));
+        wi.fields.push(FieldSig { name: "MIN_VALUE".into(), ty: prim(p), mods: vec!["public".into(), "static".into(), "final".into()], owner: q.into() });
+        wi.fields.push(FieldSig { name: "MAX_VALUE".into(), ty: prim(p), mods: vec!["public".into(), "static".into(), "final".into()], owner: q.into() });
         if p == "int" { wi.methods.push(msig(q, "parseInt", prim("int"), &[refr(s)])); wi.methods.push(msig(q, "toString", refr(s), &[prim("int")])); wi.methods.push(msig(q, "valueOf", refr(q), &[prim("int")])); }
         if p == "long" { wi.methods.push(msig(q, "parseLong", prim("long"), &[refr(s)])); wi.methods.push(msig(q, "valueOf", refr(q), &[prim("long")])); }
         if p == "double" { wi.methods.push(msig(q, "parseDouble", prim("double"), &[refr(s)])); wi.methods.push(msig(q, "valueOf", refr(q), &[prim("double")])); }
@@ -720,7 +722,7 @@ impl<'a> Checker2<'a> {
                 if let Some(init) = init {
                     let ity = self.check_expr(init);
                     if final_ty == JType::r#ref("var") { final_ty = ity.clone(); }
-                    else if !assignable_in(self.prog, &ity, &final_ty) {
+                    else if !assignable_in(self.prog, &ity, &final_ty) && !const_narrowing_ok(init, &ity, &final_ty) {
                         self.diag("JTR-E0203", format!("type mismatch initializing {name}: {} vs {}", ity.type_name(), final_ty.type_name()), Some(init.span()));
                     }
                     self.mark_assigned(name);
@@ -926,7 +928,13 @@ impl<'a> Checker2<'a> {
             Expr::Cast { ty, expr, span } => {
                 let et = self.check_expr(expr);
                 let rt = self.resolve(ty, Some(*span));
-                if !assignable_in(self.prog, &et, &rt) && !assignable_in(self.prog, &rt, &et) && et != JType::Error && rt != JType::Error {
+                let et_is_object = et.type_name() == "java.lang.Object" || et.simple_name() == "Object" && !self.prog.types.contains_key(&et.type_name());
+                let rt_is_object = rt.type_name() == "java.lang.Object" || rt.simple_name() == "Object" && !self.prog.types.contains_key(&rt.type_name());
+                let unrelated_refs = matches!((&et, &rt),
+                    (JType::Ref { .. }, JType::Ref { .. }))
+                    && !et_is_object && !rt_is_object
+                    && !assignable_in(self.prog, &et, &rt) && !assignable_in(self.prog, &rt, &et);
+                if unrelated_refs && et != JType::Error && rt != JType::Error {
                     self.diag("JTR-E0203", format!("inconvertible cast {} -> {}", et.type_name(), rt.type_name()), Some(*span));
                 }
                 rt
@@ -1300,6 +1308,28 @@ impl ResolvedProgram {
     pub fn score_call(&self, prog: &ResolvedProgram, cand: &MethodSig, arg_tys: &[JType], recv: &JType) -> Option<i32> {
         score_call_in(prog, cand, arg_tys, recv)
     }
+}
+
+/// Java §5.2 assignment conversion includes narrowing of constant
+/// expressions to byte/short/char when the value fits.
+fn const_narrowing_ok(init: &Expr, ity: &JType, target: &JType) -> bool {
+    fn int_const(e: &Expr) -> Option<i64> {
+        match e {
+            Expr::Lit(crate::Lit::Int(s), _) => s.replace('_', "").parse::<i64>().ok(),
+            Expr::Lit(crate::Lit::Char(v, _), _) => Some(*v as i64),
+            Expr::Unary { op, expr, .. } if op == "-" => int_const(expr).map(|v| -v),
+            Expr::Unary { op, expr, .. } if op == "+" => int_const(expr),
+            _ => None,
+        }
+    }
+    let (lo, hi) = match target {
+        JType::Primitive(p) if p == "byte" => (-128i64, 127i64),
+        JType::Primitive(p) if p == "short" => (-32768i64, 32767i64),
+        JType::Primitive(p) if p == "char" => (0i64, 65535i64),
+        _ => return false,
+    };
+    if *ity != prim("int") && *ity != prim("char") { return false; }
+    match int_const(init) { Some(v) => (lo..=hi).contains(&v), None => false }
 }
 
 fn assignable_in(prog: &ResolvedProgram, from: &JType, to: &JType) -> bool {

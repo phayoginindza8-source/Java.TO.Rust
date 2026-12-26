@@ -247,7 +247,7 @@ fn lex(file: u32, text: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token> {
             continue;
         }
         // symbols, longest first
-        let syms = ["->", "::", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>", ">>>", "..."];
+        let syms = [">>>", "->", "::", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>", "..."];
         let mut matched: Option<&str> = None;
         for s in syms { if text[i..].starts_with(s) { matched = Some(s); break; } }
         if let Some(s) = matched { i += s.len(); toks.push(Token { tok: Tok::Sym(s.to_string()), span: span(st, i, ln, ls) }); continue; }
@@ -844,7 +844,43 @@ impl Parser {
     fn parse_switch_stmt(&mut self, sp: Span) -> Stmt {
         self.expect("("); let sel = self.parse_expr(); self.expect(")");
         let (form, arms) = self.parse_switch_arms(false);
+        // A switch whose arms yield is a switch *expression* in statement
+        // position (AC-V1-12 nested case); represent it via the expr path.
+        fn stmt_has_yield(s: &Stmt) -> bool {
+            match s {
+                Stmt::Yield(_, _) => true,
+                Stmt::Block(b, _) => b.iter().any(stmt_has_yield),
+                Stmt::If { then, els, .. } => stmt_has_yield(then) || els.as_ref().map(|e| stmt_has_yield(e)).unwrap_or(false),
+                Stmt::While { body, .. } | Stmt::DoWhile { body, .. } => stmt_has_yield(body),
+                Stmt::For { body, .. } => stmt_has_yield(body),
+                Stmt::ForEach { body, .. } => stmt_has_yield(body),
+                Stmt::Try { body, catches, finally, .. } => {
+                    body.iter().any(stmt_has_yield)
+                        || catches.iter().any(|c| c.2.iter().any(stmt_has_yield))
+                        || finally.as_ref().map(|f| f.iter().any(stmt_has_yield)).unwrap_or(false)
+                }
+                Stmt::Labeled { stmt, .. } => stmt_has_yield(stmt),
+                Stmt::Synchronized { body, .. } => body.iter().any(stmt_has_yield),
+                _ => false,
+            }
+        }
+        fn arm_has_yield(a: &SwitchArm) -> bool {
+            match &a.body {
+                SwitchBody::ArrowBlock(stmts) => stmts.iter().any(stmt_has_yield),
+                SwitchBody::Colon(stmts) => stmts.iter().any(stmt_has_yield),
+                _ => false,
+            }
+        }
+        if arms.iter().any(arm_has_yield) {
+            return Stmt::ExprStmt(Expr::SwitchExpr { selector: Box::new(sel), arms, span: sp });
+        }
         Stmt::SwitchStmt { selector: sel, form, arms, span: sp }
+    }
+    fn parse_switch_expr_at(&mut self, sp: Span) -> Expr {
+        // positioned just after the 'switch' keyword
+        self.expect("("); let sel = self.parse_expr(); self.expect(")");
+        let (_form, arms) = self.parse_switch_arms(true);
+        Expr::SwitchExpr { selector: Box::new(sel), arms, span: sp }
     }
     fn parse_switch_arms(&mut self, is_expr: bool) -> (String, Vec<SwitchArm>) {
         self.expect("{");
@@ -865,6 +901,9 @@ impl Parser {
                 }
                 if self.eat("->") {
                     if form.is_none() { form = Some("arrow".into()); }
+                    // An arrow arm whose block is a single switch expression
+                    // statement still yields a value (Java: the switch expr
+                    // statement in a block arm completes the arm normally).
                     let body = if self.eat("{") { SwitchBody::ArrowBlock(self.parse_block_stmts()) }
                         else if self.eat("throw") { let e = self.parse_expr(); self.expect(";"); SwitchBody::ArrowThrow(e) }
                         else { let e = self.parse_expr(); self.expect(";"); SwitchBody::ArrowExpr(e) };
@@ -1141,9 +1180,7 @@ impl Parser {
                     }
                     "switch" => {
                         self.bump();
-                        self.expect("("); let sel = self.parse_expr(); self.expect(")");
-                        let (_form, arms) = self.parse_switch_arms(true);
-                        Expr::SwitchExpr { selector: Box::new(sel), arms, span: tok.span }
+                        self.parse_switch_expr_at(tok.span)
                     }
                     _ => {
                         // name / qualified call / lambda single-param

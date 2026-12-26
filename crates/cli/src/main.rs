@@ -95,10 +95,32 @@ fn discover(input: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
+fn canonical_parent_prefix(p: &Path) -> PathBuf {
+    if let Ok(c) = std::fs::canonicalize(p) { return c; }
+    let mut cur: PathBuf = p.to_path_buf();
+    let mut suffix: Vec<std::ffi::OsString> = Vec::new();
+    while let Some(parent) = cur.parent() {
+        if let Ok(c) = std::fs::canonicalize(parent) {
+            let mut out = c;
+            for seg in suffix.iter().rev() { out.push(seg); }
+            return out;
+        }
+        if let Some(name) = cur.file_name() { suffix.push(name.to_os_string()); }
+        cur = parent.to_path_buf();
+        if cur.as_os_str().is_empty() { break; }
+    }
+    p.to_path_buf()
+}
+
 fn run() -> Result<u8, String> {
     let args = parse_args()?;
-    // output must not overlap input
+    // output must not overlap input (checked before the dir exists too)
     let canon_in = std::fs::canonicalize(&args.input).unwrap_or_else(|_| args.input.clone());
+    let canon_out_prefix = canonical_parent_prefix(&args.output);
+    if canon_out_prefix.starts_with(&canon_in) {
+        eprintln!("[JTR-E0600] output inside input is refused");
+        return Ok(1);
+    }
     if args.output.exists() && !args.force {
         let non_empty = std::fs::read_dir(&args.output).map(|mut d| d.next().is_some()).unwrap_or(false);
         if non_empty { eprintln!("java-to-rust: output directory exists and is non-empty (use --force to overwrite)"); return Ok(1); }
@@ -142,14 +164,13 @@ fn run() -> Result<u8, String> {
         let loc = d.span.map(|s| format!(" ({}:{}:{})", s.file, s.line, s.col)).unwrap_or_default();
         eprintln!("[{}] {}{}", d.code, d.message, loc);
     }
-    // report json
-    write_report(&args.output, &all_diags, &emitted.files, &build_model);
 
+    let mut verify_failed = false;
     if args.verify {
         let v = verifier::cargo_check_and_build(&args.output);
-        all_diags.extend(v.diagnostics);
-        if !v.cargo_check_ok || !v.cargo_build_ok { return Ok(4); }
-        if args.verify_differential {
+        all_diags.extend(v.diagnostics.clone());
+        verify_failed = !v.cargo_check_ok || !v.cargo_build_ok;
+        if !verify_failed && args.verify_differential {
             let mut fail = false;
             for bin in &translated.binaries {
                 // find java source containing matching main class name
@@ -164,13 +185,19 @@ fn run() -> Result<u8, String> {
                     }
                 }
             }
-            if fail { return Ok(4); }
+            verify_failed = fail;
         }
     }
+    // report json always reflects the final diagnostic set
+    write_report(&args.output, &all_diags, &emitted.files, &build_model);
+
+    if verify_failed { return Ok(4); }
     if has_error {
-        if args.strict && has_unsupported { return Ok(2); }
+        if args.strict { return Ok(2); }
         return Ok(1);
     }
+    if args.strict && all_diags.iter().any(|d| d.severity == Severity::Warning) { return Ok(1); }
+    let _ = has_unsupported;
     Ok(0)
 }
 

@@ -1,0 +1,23 @@
+{
+  "build": {
+    "dependencies": [],
+    "encoding": "UTF-8",
+    "java_version": "21",
+    "main_class": null,
+    "modules": [
+      "app"
+    ]
+  },
+  "diagnostics": [],
+  "emitted_files": [
+    "spikes\\fidelity-out\\NumericFidelity\\src/main.rs",
+    "spikes\\fidelity-out\\NumericFidelity\\java_compat/Cargo.toml",
+    "spikes\\fidelity-out\\NumericFidelity\\java_compat/src/lib.rs",
+    "spikes\\fidelity-out\\NumericFidelity\\java_compat/JAVA_COMPAT_VERSION",
+    "spikes\\fidelity-out\\NumericFidelity\\Cargo.toml",
+    "spikes\\fidelity-out\\NumericFidelity\\Cargo.lock"
+  ],
+  "ir_schema_version": 1,
+  "tool": "Java.TO.Rust",
+  "version": "1.0.0"
+}
