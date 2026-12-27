@@ -252,6 +252,19 @@ impl JavaThrowable {
     #[allow(non_snake_case)]
     pub fn java_toString(&self) -> String { self.to_java_string() }
 }
+
+/// Uncaught Java exception: print the JVM-style first line to stderr and
+/// exit with code 1. Internal Rust bugs must keep panicking (exit 101) so
+/// they stay distinguishable from Java-level exceptions.
+pub fn uncaught_throw(e: Box<JavaThrowable>) -> ! {
+    if e.message.is_empty() {
+        eprintln!("Exception in thread \"main\" {}", e.type_name());
+    } else {
+        eprintln!("Exception in thread \"main\" {}: {}", e.type_name(), e.message);
+    }
+    std::process::exit(1);
+}
+
 pub fn throwable_builtin(type_name: &str, message: &str) -> Box<JavaThrowable> {
     Box::new(JavaThrowable { chain: builtin_chain(type_name), message: message.to_string() })
 }

@@ -1124,22 +1124,22 @@ impl<'a> Translator<'a> {
             if !chain.iter().any(|c| c == "java.lang.Throwable") { chain.push("java.lang.Throwable".into()); }
             if !chain.iter().any(|c| c == "java.lang.Object") { chain.push("java.lang.Object".into()); }
             format!("return Err(Box::new(java_compat::JavaThrowable::with_chain(vec![{}], {})));", chain.iter().map(|c| format!("\"{c}\".to_string()")).collect::<Vec<_>>().join(", "), msg_s)
-        } else if let IrExprKind::NewInstance { ty: nty, args: nargs, .. } = &e.kind {
-            if !self.prog.types.contains_key(&nty.erasure().type_name()) {
-                let mut chain = vec![tn.clone()];
-                chain.extend(self.super_chain(&tn));
-                if !chain.iter().any(|c| c == "java.lang.Throwable") { chain.push("java.lang.Throwable".into()); }
-                if !chain.iter().any(|c| c == "java.lang.Object") { chain.push("java.lang.Object".into()); }
-                let chain_s = chain.iter().map(|c| format!("\"{c}\".to_string()")).collect::<Vec<_>>().join(", ");
-                let msg_s = nargs.get(0).map(|a| expr_str(&self.gen_expr(a, ctx))).unwrap_or_else(|| "String::new()".to_string());
-                format!("panic!(\"{{}}\", java_compat::JavaThrowable::with_chain(vec![{chain_s}], {}.to_string()).to_java_string());", msg_s)
-            } else {
-                let simple = tn.rsplit('.').next().unwrap_or(&tn).to_string();
-                format!("panic!(\"{simple}\");")
-            }
         } else {
-            let simple = tn.rsplit('.').next().unwrap_or(&tn).to_string();
-            format!("panic!(\"{simple}\");")
+            // No `throws` clause: inside a try body propagate as Err so the
+            // catch dispatch can handle it; otherwise report like an uncaught
+            // Java exception (JVM-style stderr) and exit 1. Internal Rust
+            // panics are untouched and stay distinguishable.
+            let mut chain = vec![tn.clone()];
+            chain.extend(self.super_chain(&tn));
+            if !chain.iter().any(|c| c == "java.lang.Throwable") { chain.push("java.lang.Throwable".into()); }
+            if !chain.iter().any(|c| c == "java.lang.Object") { chain.push("java.lang.Object".into()); }
+            let chain_s = chain.iter().map(|c| format!("\"{c}\".to_string()")).collect::<Vec<_>>().join(", ");
+            let throwable = format!("Box::new(java_compat::JavaThrowable::with_chain(vec![{chain_s}], {msg_s}))");
+            if ctx.in_try_closure {
+                format!("return Err({throwable});")
+            } else {
+                format!("java_compat::uncaught_throw({throwable});")
+            }
         }
     }
     /// Does this break cross the try boundary (target outside the try body)?
@@ -1227,7 +1227,7 @@ impl<'a> Translator<'a> {
         if ctx.throws {
             arms.push_str("{ return Err(__e); } } }");
         } else {
-            arms.push_str("{ panic!(\"{}\", __e.to_java_string()); } } }");
+            arms.push_str("{ java_compat::uncaught_throw(__e); } } }");
         }
         push_parsed_stmt(&mut out, &arms);
         if let Some(fin) = finally {
