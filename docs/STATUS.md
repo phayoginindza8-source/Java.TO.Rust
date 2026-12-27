@@ -13,13 +13,13 @@ Last updated: 2026-12-26 (verified against commit `c5788aa` on branch `master`)
 ## 2. What Has Been Verified
 
 ### Verified directly in this session
-- **Workspace unit tests (`cargo test --workspace`)**: **21 passed, 0 failed** (0 doc-tests):
+- **Workspace unit tests (`cargo test --workspace`)**: **24 passed, 0 failed** (0 doc-tests):
   - `compatibility`: 5 passed
   - `java_compat`: 6 passed
   - `java_parser`: 3 passed
   - `jtr_model`: 2 passed
   - `rust_codegen`: 2 passed
-  - `verifier`: 3 passed (includes new `differential_one_accepts_relative_paths` regression test, verified failing before the fix and passing after)
+  - `verifier`: 6 passed (includes `differential_one_accepts_relative_paths`, `differential_rejects_same_output_different_exit_codes`, `differential_accepts_same_output_same_nonzero_exit_code`, and `differential_rejects_missing_binary_start_failure` — the last guards the `None` exit-code / failed-to-start branch; regressions verified failing before the fix and passing after)
   - `cli`, `java_ir`, `semantic`, `translator`: 0 unit tests each
 - **Corpus manifest & source hashes (`spikes/verify_manifest.ps1`)**: **Passed** — `tests/corpus-manifest.json` SHA-256 `60fe3f222cf34c92f6c4a44140878b59580f96c3b495076909d57fb1b502a2ce`, `135/135` corpus cases matched (`ok=135 bad=0`).
 - **End-to-end CLI differential check (`examples/java/Hello.java`, `--verify-differential` to temp dir)**:
@@ -49,7 +49,7 @@ Last updated: 2026-12-26 (verified against commit `c5788aa` on branch `master`)
    - `spikes/maven_multi` (`Module1Main.java`, `Module2Helper.java`), `spikes/fidelity-out/probe_cast*.java`, and `spikes/` test scripts (`check_determinism.ps1`, `check_maven.bat`) are excluded from indexing by `.gitignore`.
 
 6. **Test runtime dependency**:
-   - The `verifier::differential_one_accepts_relative_paths` test shells out to `javac`, `java`, and `rustc`. `javac`/`java` (JDK) must be installed on PATH, and `rustc` must be available to build the dummy comparison binary. In this environment JDK 25 (Eclipse Adoptium) is on PATH at `...\jdk-25.0.5.10002-hotspot\bin`.
+   - The `verifier` differential tests (`differential_one_accepts_relative_paths`, `differential_rejects_same_output_different_exit_codes`, `differential_accepts_same_output_same_nonzero_exit_code`, `differential_rejects_missing_binary_start_failure`) shell out to `javac`, `java`, and `rustc`. `javac`/`java` (JDK) must be installed on PATH, and `rustc` must be available to build dummy comparison binaries. In this environment JDK 25 (Eclipse Adoptium) is on PATH at `...\jdk-25.0.5.10002-hotspot\bin`.
 
 ## 4. Next Steps
 
