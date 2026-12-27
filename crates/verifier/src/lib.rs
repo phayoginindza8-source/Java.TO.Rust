@@ -63,20 +63,26 @@ pub fn cargo_check_and_build(dir: &Path) -> VerifyOutcome {
     VerifyOutcome { cargo_check_ok: true, cargo_build_ok: build_ok, differential: vec![], diagnostics }
 }
 
+fn absolutize(path: &Path) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// Compile+run the Java original and the generated binary; compare
 /// stdout/stderr/exit status (trailing newline-insensitive compare is
 /// deliberately NOT applied beyond trimming a single trailing newline
 /// difference caused by println helpers — full stdout compare otherwise).
 pub fn differential_one(java_file: &Path, gen_dir: &Path, bin_name: &str) -> (bool, String) {
-    let class_name = java_file.file_stem().and_then(|s| s.to_str()).unwrap_or("Main").to_string();
+    let java_abs = absolutize(java_file);
+    let gen_abs = absolutize(gen_dir);
+    let class_name = java_abs.file_stem().and_then(|s| s.to_str()).unwrap_or("Main").to_string();
     let tmp = std::env::temp_dir().join(format!("jtr-diff-{}-{}", std::process::id(), class_name));
     let _ = std::fs::create_dir_all(&tmp);
-    let (cok, cout) = run(Command::new("javac").args(["-d"]).arg(&tmp).arg(java_file), gen_dir);
+    let (cok, cout) = run(Command::new("javac").args(["-d"]).arg(&tmp).arg(&java_abs), &gen_abs);
     if !cok { return (false, format!("javac failed:\n{cout}")); }
-    let (jok, jout) = run(Command::new("java").args(["-cp"]).arg(&tmp).arg(&class_name), gen_dir);
-    let bin_path: PathBuf = gen_dir.join("target").join("debug").join(format!("{bin_name}.exe"));
-    let bin_path = if bin_path.exists() { bin_path } else { gen_dir.join("target").join("debug").join(bin_name) };
-    let (rok, rout) = run(&mut Command::new(&bin_path), gen_dir);
+    let (jok, jout) = run(Command::new("java").args(["-cp"]).arg(&tmp).arg(&class_name), &gen_abs);
+    let bin_path: PathBuf = gen_abs.join("target").join("debug").join(format!("{bin_name}.exe"));
+    let bin_path = if bin_path.exists() { bin_path } else { gen_abs.join("target").join("debug").join(bin_name) };
+    let (rok, rout) = run(&mut Command::new(&bin_path), &gen_abs);
     let _ = (jok, rok);
     let jnorm = normalize(&jout);
     let rnorm = normalize(&rout);
@@ -107,5 +113,47 @@ mod tests {
     fn verify_outcome_shape() {
         let o = VerifyOutcome { cargo_check_ok: true, cargo_build_ok: true, differential: vec![], diagnostics: vec![] };
         assert!(o.cargo_check_ok && o.cargo_build_ok);
+    }
+
+    #[test]
+    fn differential_one_accepts_relative_paths() {
+        // Fixtures live under target/ so their paths are relative to the
+        // current working directory (the project root when running tests).
+        let root = std::env::current_dir().unwrap();
+        let base = root.join("target").join("jtr-rel-test");
+        let _ = std::fs::remove_dir_all(&base);
+        let src_dir = base.join("src");
+        let gen_dir = base.join("nested").join("deep").join("gen");
+        let debug_dir = gen_dir.join("target").join("debug");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        std::fs::create_dir_all(&debug_dir).unwrap();
+
+        let java_file = src_dir.join("RelPathTest.java");
+        std::fs::write(
+            &java_file,
+            "public class RelPathTest { public static void main(String[] args) { System.out.println(\"ok\"); } }\n",
+        ).unwrap();
+
+        let rust_src = base.join("main.rs");
+        std::fs::write(&rust_src, "fn main() { println!(\"ok\"); }\n").unwrap();
+        let bin_name = "RelPathTest";
+        let bin_out = debug_dir.join(if cfg!(windows) { format!("{bin_name}.exe") } else { bin_name.to_string() });
+        let status = Command::new("rustc")
+            .arg(&rust_src)
+            .arg("-o")
+            .arg(&bin_out)
+            .status()
+            .expect("rustc must be available for test");
+        assert!(status.success(), "rustc failed to build dummy test binary");
+
+        // Truly relative paths from CWD.
+        let rel_java = java_file.strip_prefix(&root).unwrap().to_path_buf();
+        let rel_gen = gen_dir.strip_prefix(&root).unwrap().to_path_buf();
+        assert!(rel_java.is_relative(), "expected relative java path, got {}", rel_java.display());
+        assert!(rel_gen.is_relative(), "expected relative gen_dir path, got {}", rel_gen.display());
+
+        let (ok, detail) = differential_one(&rel_java, &rel_gen, bin_name);
+        let _ = std::fs::remove_dir_all(&base);
+        assert!(ok, "differential_one failed for relative paths: {detail}");
     }
 }
