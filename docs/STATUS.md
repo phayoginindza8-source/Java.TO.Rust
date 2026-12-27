@@ -66,3 +66,4 @@ Last updated: 2026-12-27 (verified against commit `eb44e25` on branch `master`, 
 5. **Add unit tests** to `java_ir`, `semantic`, and `translator` (`cli` now has integration tests).
 6. **Clean up build warnings** (unused workspace fields, unused dependencies `cli` → `serde`, `verifier` → `rust_codegen`, `compatibility` → `java_ir`, and dead-code/unused warnings across `java_parser`, `semantic`, `java_ir`, `translator`, `rust_codegen`).
 7. **Review working tree changes** (uncommitted translator/java_compat/cli-test fixes, untracked `spikes/` leftovers, `translated-output/`, and this `docs/STATUS.md`) before committing.
+8. **Decide v2 scope**: `docs/V2-PLAN.md` drafted (consolidates AC-V2-1…7 + roadmap v2.1–v2.4; per-item checkable "done" tests; every undecided proposal marked `[PROPOSED — undecided]`, decisions D1–D11 indexed in §5). No code changed for this item; owner review required before any v2 claim.
