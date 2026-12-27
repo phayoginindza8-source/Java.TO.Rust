@@ -7,22 +7,41 @@ foreach ($tier in @('basic','classes','collections')) {
     $out = "spikes\corpus-out\$stem"
     $blog = & cargo build -q --manifest-path "$out\Cargo.toml" 2>&1
     if ($LASTEXITCODE -ne 0) {
+      # build failure is a FAIL
       $fail++; $failed += "$stem(build)"
       $errs = ($blog | Select-String -Pattern 'error(\[|:)' | Select-Object -First 3 | ForEach-Object { $_.Line.Trim() }) -join ' | '
       Write-Output "BUILDFAIL $stem : $errs"
-      return
+    } else {
+      $exe = "$out\target\debug\$stem.exe"
+      if (-not (Test-Path $exe)) { $exe = "$out\target\debug\$stem" }
+      $rc = $null; $r = ""; $startOk = $true
+      try {
+        $rp = Start-Process -FilePath $exe -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr -Wait -NoNewWindow -PassThru -ErrorAction Stop
+        $rc = $rp.ExitCode
+        $r = (Get-Content $tmpOut -Raw); if ($null -eq $r) { $r = "" }
+      } catch { $startOk = $false; Write-Output "STARTFAIL $stem rust-start: $($_.Exception.Message)" }
+      $jc = $null; $j = ""
+      if ($startOk) {
+        try {
+          $jp = Start-Process -FilePath "java" -ArgumentList @([char]34 + $($_.FullName) + [char]34) -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr -Wait -NoNewWindow -PassThru -ErrorAction Stop
+          $jc = $jp.ExitCode
+          $j = (Get-Content $tmpOut -Raw); if ($null -eq $j) { $j = "" }
+        } catch { $startOk = $false; Write-Output "STARTFAIL $stem java-start: $($_.Exception.Message)" }
+      }
+      if (-not $startOk) {
+        # start failure is a FAIL
+        $fail++; $failed += "$stem(start)"
+      } else {
+        $rn = ($r -replace "`r`n", "`n") -replace "`r", "`n"
+        $jn = ($j -replace "`r`n", "`n") -replace "`r", "`n"
+        if ($rn.TrimEnd() -eq $jn.TrimEnd() -and $rc -eq $jc) { $pass++ }
+        else {
+          $fail++; $failed += $stem
+          if ($rn.TrimEnd() -ne $jn.TrimEnd()) { Write-Output "DIFFFAIL $stem java=[$($jn.Trim())] rust=[$($rn.Trim())]" }
+          if ($rc -ne $jc) { Write-Output "EXITFAIL $stem java-exit=$jc rust-exit=$rc" }
+        }
+      }
     }
-    $exe = "$out\target\debug\$stem.exe"
-    if (-not (Test-Path $exe)) { $exe = "$out\target\debug\$stem" }
-    Start-Process -FilePath $exe -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr -Wait -NoNewWindow
-    $r = (Get-Content $tmpOut -Raw)
-    if ($null -eq $r) { $r = "" }
-    Start-Process -FilePath "java" -ArgumentList @("`"$($_.FullName)`"") -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr -Wait -NoNewWindow
-    $j = (Get-Content $tmpOut -Raw)
-    if ($null -eq $j) { $j = "" }
-    $rn = ($r -replace "`r`n", "`n") -replace "`r", "`n"
-    $jn = ($j -replace "`r`n", "`n") -replace "`r", "`n"
-    if ($rn.TrimEnd() -eq $jn.TrimEnd()) { $pass++ } else { $fail++; $failed += $stem; Write-Output "DIFFFAIL $stem java=[$($jn.Trim())] rust=[$($rn.Trim())]" }
   }
 }
 Write-Output "differential(stdout): pass=$pass fail=$fail"
