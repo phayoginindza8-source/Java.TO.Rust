@@ -92,6 +92,9 @@ pub fn java_string_hash(s: &str) -> i32 {
     h
 }
 pub fn string_equals(a: &str, b: &str) -> bool { a == b }
+/// Java `==` value comparison where one side may be a null String
+/// (e.g. `Throwable.getMessage()`): null equals no String value.
+pub fn nullable_string_equals(a: &Option<String>, b: &str) -> bool { a.as_deref() == Some(b) }
 pub fn string_compare(a: &str, b: &str) -> i32 {
     let mut ai = a.encode_utf16(); let mut bi = b.encode_utf16();
     loop {
@@ -237,36 +240,60 @@ pub fn parse_bool(s: &str) -> bool { s.eq_ignore_ascii_case("true") }
 #[derive(Clone, Debug)]
 pub struct JavaThrowable {
     pub chain: Vec<String>, // type name first, then ancestors up to java.lang.Throwable
-    pub message: String,
+    /// Detail message; `None` is Java `null` (no-arg constructors), distinct
+    /// from `Some("")` — `Throwable.getMessage()` is nullable in Java.
+    pub message: Option<String>,
 }
 impl JavaThrowable {
-    pub fn with_chain(chain: Vec<String>, message: impl Into<String>) -> Self { Self { chain, message: message.into() } }
+    pub fn with_chain(chain: Vec<String>, message: impl Into<String>) -> Self { Self { chain, message: Some(message.into()) } }
+    pub fn with_chain_nullable(chain: Vec<String>, message: Option<String>) -> Self { Self { chain, message } }
     pub fn is_a(&self, ancestor: &str) -> bool { self.chain.iter().any(|c| c == ancestor) }
     pub fn type_name(&self) -> &str { self.chain.first().map(|s| s.as_str()).unwrap_or("java.lang.Throwable") }
     pub fn to_java_string(&self) -> String {
-        let n = self.type_name().rsplit('.').next().unwrap_or(self.type_name());
-        if self.message.is_empty() { n.to_string() } else { format!("{n}: {}", self.message) }
+        // Java Throwable.toString(): fully-qualified class name
+        // (Class.getName()), plus ": " + detail message iff the detail
+        // message is non-null (empty string counts).
+        let n = self.type_name();
+        match &self.message {
+            None => n.to_string(),
+            Some(m) => format!("{n}: {m}"),
+        }
     }
+    /// Legacy prefixed accessor preserved for existing callers. `None`
+    /// (Java null message) reads as "" here; generated code that must
+    /// preserve null uses `java_getMessage_nullable` / `getMessage`.
     #[allow(non_snake_case)]
-    pub fn java_getMessage(&self) -> String { self.message.clone() }
+    pub fn java_getMessage(&self) -> String { self.message.clone().unwrap_or_default() }
+    #[allow(non_snake_case)]
+    pub fn java_getMessage_nullable(&self) -> Option<String> { self.message.clone() }
+    /// Java-facing `Throwable.getMessage()` name with Java's nullable
+    /// semantics: `None` is a null detail message. Generated code for a
+    /// dynamic receiver calls the unprefixed Java method name
+    /// (`__r.getMessage()`); the translator renders `None` as Java's
+    /// "null" in string contexts.
+    #[allow(non_snake_case)]
+    pub fn getMessage(&self) -> Option<String> { self.message.clone() }
     #[allow(non_snake_case)]
     pub fn java_toString(&self) -> String { self.to_java_string() }
+    /// Java-facing `Throwable.toString()` name, mirroring `getMessage()`:
+    /// dynamic-receiver generated code calls `__r.toString()`.
+    #[allow(non_snake_case)]
+    pub fn toString(&self) -> String { self.java_toString() }
 }
 
 /// Uncaught Java exception: print the JVM-style first line to stderr and
 /// exit with code 1. Internal Rust bugs must keep panicking (exit 101) so
 /// they stay distinguishable from Java-level exceptions.
 pub fn uncaught_throw(e: Box<JavaThrowable>) -> ! {
-    if e.message.is_empty() {
-        eprintln!("Exception in thread \"main\" {}", e.type_name());
-    } else {
-        eprintln!("Exception in thread \"main\" {}: {}", e.type_name(), e.message);
+    match &e.message {
+        None => eprintln!("Exception in thread \"main\" {}", e.type_name()),
+        Some(m) => eprintln!("Exception in thread \"main\" {}: {}", e.type_name(), m),
     }
     std::process::exit(1);
 }
 
 pub fn throwable_builtin(type_name: &str, message: &str) -> Box<JavaThrowable> {
-    Box::new(JavaThrowable { chain: builtin_chain(type_name), message: message.to_string() })
+    Box::new(JavaThrowable { chain: builtin_chain(type_name), message: Some(message.to_string()) })
 }
 pub fn builtin_chain(type_name: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -295,7 +322,7 @@ fn builtin_parent(q: &str) -> Option<String> {
         "java.lang.NumberFormatException" => "java.lang.IllegalArgumentException",
         "java.lang.ArrayIndexOutOfBoundsException" => "java.lang.IndexOutOfBoundsException",
         "java.io.IOException" => "java.lang.Exception",
-        "java.langInterruptedException" => "java.lang.Exception",
+        "java.lang.InterruptedException" => "java.lang.Exception",
         _ => "java.lang.Exception",
     };
     Some(p.to_string())
@@ -456,6 +483,69 @@ mod tests {
         assert!(div_int(1, 0).is_err());
         assert_eq!(div_int(7, 2).unwrap(), 3);
         assert_eq!(rem_int(-7, 2).unwrap(), -1);
+    }
+
+    #[test]
+    fn throwable_get_message_public_api() {
+        // Generated dynamic-receiver code calls `__r.getMessage()` on a
+        // Box<JavaThrowable>. Java's getMessage() is nullable: None means
+        // no detail message (null), Some("") is an empty detail message —
+        // the two must stay distinguishable.
+        let __r = throwable_builtin("java.lang.IllegalStateException", "boom");
+        assert_eq!(__r.getMessage(), Some("boom".to_string()));
+        assert_eq!(__r.java_getMessage_nullable(), Some("boom".to_string()));
+        assert_eq!(__r.java_getMessage(), "boom"); // legacy String surface preserved
+
+        let no_msg = JavaThrowable::with_chain_nullable(vec!["java.lang.Exception".to_string()], None);
+        assert_eq!(no_msg.getMessage(), None);
+        assert_eq!(no_msg.java_getMessage_nullable(), None);
+        assert_eq!(no_msg.java_getMessage(), ""); // legacy surface: null reads as ""
+
+        let empty = JavaThrowable::with_chain(vec!["java.lang.Exception".to_string()], "");
+        assert_eq!(empty.getMessage(), Some("".to_string()));
+        assert_eq!(empty.java_getMessage(), "");
+    }
+
+    #[test]
+    fn throwable_to_string_public_api() {
+        // Dynamic-receiver generated code calls `__r.toString()`; it must
+        // resolve and match Java Throwable.toString(): simple name plus
+        // ": message" iff the detail message is non-null.
+        let __r = throwable_builtin("java.lang.IllegalStateException", "boom");
+        assert_eq!(__r.toString(), "java.lang.IllegalStateException: boom");
+        assert_eq!(__r.toString(), __r.java_toString());
+        assert_eq!(__r.toString(), __r.to_java_string());
+
+        let no_msg = JavaThrowable::with_chain_nullable(vec!["java.lang.Exception".to_string()], None);
+        assert_eq!(no_msg.toString(), "java.lang.Exception");
+
+        let empty = JavaThrowable::with_chain(vec!["java.lang.Exception".to_string()], "");
+        assert_eq!(empty.toString(), "java.lang.Exception: ");
+    }
+
+    #[test]
+    fn throwable_builtin_hierarchy_chains() {
+        // InterruptedException spelling and LinkageError branch of the
+        // runtime hierarchy (catch dispatch is chain-based).
+        let ie = throwable_builtin("java.lang.InterruptedException", "x");
+        assert!(ie.is_a("java.lang.InterruptedException"));
+        assert!(ie.is_a("java.lang.Exception"));
+        assert!(ie.is_a("java.lang.Throwable"));
+        assert!(!ie.is_a("java.lang.RuntimeException"));
+
+        let le = throwable_builtin("java.lang.LinkageError", "x");
+        assert!(le.is_a("java.lang.LinkageError"));
+        assert!(le.is_a("java.lang.Error"));
+        assert!(le.is_a("java.lang.Throwable"));
+
+        let eie = throwable_builtin("java.lang.ExceptionInInitializerError", "x");
+        assert_eq!(eie.chain, vec![
+            "java.lang.ExceptionInInitializerError",
+            "java.lang.LinkageError",
+            "java.lang.Error",
+            "java.lang.Throwable",
+            "java.lang.Object",
+        ]);
     }
 
     #[test]

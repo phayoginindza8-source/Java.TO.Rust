@@ -16,6 +16,9 @@ pub struct EmitOutcome {
 
 const JAVA_COMPAT_LIB: &str = include_str!("../../compatibility/java_compat/src/lib.rs");
 const JAVA_COMPAT_VERSION: &str = "1.0.0";
+/// Repository MIT license, vendored alongside the runtime so generated
+/// projects carry the applicable notice for the copied java_compat code.
+const JAVA_COMPAT_LICENSE: &str = include_str!("../../../LICENSE");
 
 fn format_file(items: &[syn::Item], header: &str) -> String {
     let file = syn::File { shebang: None, attrs: vec![], items: items.to_vec() };
@@ -49,8 +52,9 @@ pub fn emit(outcome: &TranslateOutcome, opts: &EmitOptions) -> EmitOutcome {
         }
     }
     // java_compat vendoring (embedded manifest = fixed file list below)
-    let compat_cargo = "[package]\nname = \"java_compat\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n[dependencies]\n";
+    let compat_cargo = "[package]\nname = \"java_compat\"\nversion = \"1.0.0\"\nedition = \"2021\"\nlicense = \"MIT\"\n\n[dependencies]\n";
     write("java_compat/Cargo.toml", compat_cargo, &mut files);
+    write("java_compat/LICENSE", JAVA_COMPAT_LICENSE, &mut files);
     write("java_compat/src/lib.rs", JAVA_COMPAT_LIB, &mut files);
     write("java_compat/JAVA_COMPAT_VERSION", &format!("java_compat={JAVA_COMPAT_VERSION}\n"), &mut files);
     let cargo_toml = format!(
@@ -99,6 +103,11 @@ mod tests {
         assert!(cargo.contains("java_compat"));
         assert!(dir.join("Cargo.lock").exists(), "pinned lockfile must be emitted");
         assert!(dir.join("java_compat").join("src").join("lib.rs").exists());
+        let compat_license = std::fs::read_to_string(dir.join("java_compat").join("LICENSE")).expect("vendored MIT license notice must be emitted");
+        assert!(compat_license.contains("MIT License"), "vendored license must be the MIT text");
+        assert!(compat_license.contains("Java.TO.Rust contributors"), "vendored license must carry the copyright holder");
+        let compat_cargo = std::fs::read_to_string(dir.join("java_compat").join("Cargo.toml")).unwrap();
+        assert!(compat_cargo.contains("license = \"MIT\""), "vendored manifest must declare MIT");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

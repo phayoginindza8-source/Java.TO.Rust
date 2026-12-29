@@ -801,6 +801,7 @@ impl<'a> Translator<'a> {
                         let ev = self.gen_expr(e, ctx);
                         let ev_s = expr_str(&ev);
                         let ev_s = if rt.starts_with("Rc<") && !ev_s.starts_with("Rc::new") { format!("({ev_s}).clone()") } else { ev_s };
+                        let ev_s = if self.is_get_message_call(e) { format!("({ev_s}).clone().unwrap_or_default()") } else { ev_s };
                         let ev_s = self.coerce_to(ev_s, &e.ty, ty);
                         let ev_s = self.value_clone_wrap(&ev_s, &e.ty);
                         vec![syn::parse_str(&format!("let mut {}: {} = {};", sanitize_ident(name), rt, ev_s)).unwrap()]
@@ -875,7 +876,9 @@ impl<'a> Translator<'a> {
                         None => return pstmts(&format!("{slot} = Some(java_compat::TryCompletion::ReturnUnit); return Ok(java_compat::TryCompletion::ReturnUnit);")),
                         Some(e2) => {
                             let ev = self.gen_expr(e2, ctx);
-                            let ev_s = self.coerce_to(expr_str(&ev), &e2.ty, &ctx.ret_ty.clone());
+                            let raw_s = expr_str(&ev);
+                            let raw_s = if self.is_get_message_call(e2) { format!("({raw_s}).clone().unwrap_or_default()") } else { raw_s };
+                            let ev_s = self.coerce_to(raw_s, &e2.ty, &ctx.ret_ty.clone());
                             return pstmts(&format!("{slot} = Some(java_compat::TryCompletion::ReturnValue({ev_s})); return Ok(java_compat::TryCompletion::ReturnUnit);"));
                         }
                     }
@@ -884,7 +887,9 @@ impl<'a> Translator<'a> {
                     None => vec![syn::parse_str(if ctx.throws { "return Ok(());" } else { "return;" }).unwrap()],
                     Some(e) => {
                         let ev = self.gen_expr(e, ctx);
-                        let ev_s = self.coerce_to(expr_str(&ev), &e.ty, &ctx.ret_ty.clone());
+                        let raw_s = expr_str(&ev);
+                        let raw_s = if self.is_get_message_call(e) { format!("({raw_s}).clone().unwrap_or_default()") } else { raw_s };
+                        let ev_s = self.coerce_to(raw_s, &e.ty, &ctx.ret_ty.clone());
                         if ctx.throws { vec![syn::parse_str(&format!("return Ok({ev_s});")).unwrap()] }
                         else { vec![syn::parse_str(&format!("return {ev_s};")).unwrap()] }
                     }
@@ -1015,7 +1020,9 @@ impl<'a> Translator<'a> {
 
     fn gen_assign_stmt(&mut self, place: &IrExpr, value: &IrExpr, ctx: &mut GenCtx) -> Vec<syn::Stmt> {
         let v = self.gen_expr(value, ctx);
-        let val_s = self.coerce_to(expr_str(&v), &value.ty, &place.ty);
+        let raw_s = expr_str(&v);
+        let raw_s = if self.is_get_message_call(value) { format!("({raw_s}).clone().unwrap_or_default()") } else { raw_s };
+        let val_s = self.coerce_to(raw_s, &value.ty, &place.ty);
         let val_s = self.value_clone_wrap(&val_s, &value.ty);
         match &place.kind {
             IrExprKind::Local(name) => {
@@ -1105,25 +1112,35 @@ impl<'a> Translator<'a> {
     fn throw_stmt_string(&mut self, e: &IrExpr, ctx: &mut GenCtx) -> String {
         let ev = self.gen_expr(e, ctx);
         let tn = e.ty.erasure().type_name();
-        let msg_s: String = match &e.kind {
+        // (use_nullable_ctor, message_expr): a null detail message (no-arg
+        // construction, rethrown local, or a getMessage() argument) must
+        // stay null (Option) rather than materializing as "".
+        let (use_nullable_ctor, msg_s): (bool, String) = match &e.kind {
             IrExprKind::NewInstance { ty: nty, args: nargs, .. } => {
-                if !self.prog.types.contains_key(&nty.erasure().type_name()) {
-                    nargs.get(0).map(|a| expr_str(&self.gen_expr(a, ctx))).unwrap_or_else(|| "String::new()".to_string())
+                if self.find_ir_type(&nty.erasure().type_name()).is_none() {
+                    match nargs.get(0) {
+                        None => (true, "None".to_string()),
+                        Some(a) if self.is_get_message_call(a) => (true, expr_str(&self.gen_expr(a, ctx))),
+                        Some(a) => (false, expr_str(&self.gen_expr(a, ctx))),
+                    }
                 } else if matches!(nargs.get(0).map(|a| a.ty.erasure()), Some(t) if t == JType::r#ref("java.lang.String")) {
-                    expr_str(&self.gen_expr(&nargs[0], ctx))
+                    let a = &nargs[0];
+                    if self.is_get_message_call(a) { (true, expr_str(&self.gen_expr(a, ctx))) }
+                    else { (false, expr_str(&self.gen_expr(a, ctx))) }
                 } else {
-                    format!("{}.java_toString()", expr_str(&ev))
+                    (false, format!("{}.java_toString()", expr_str(&ev)))
                 }
             }
-            IrExprKind::Local(_) => format!("{}.java_getMessage()", expr_str(&ev)),
-            _ => format!("({}).to_string()", expr_str(&ev)),
+            IrExprKind::Local(_) => (true, format!("{}.java_getMessage_nullable()", expr_str(&ev))),
+            _ => (false, format!("({}).to_string()", expr_str(&ev))),
         };
+        let ctor = if use_nullable_ctor { "with_chain_nullable" } else { "with_chain" };
         if ctx.throws {
             let mut chain = vec![tn.clone()];
             chain.extend(self.super_chain(&tn));
             if !chain.iter().any(|c| c == "java.lang.Throwable") { chain.push("java.lang.Throwable".into()); }
             if !chain.iter().any(|c| c == "java.lang.Object") { chain.push("java.lang.Object".into()); }
-            format!("return Err(Box::new(java_compat::JavaThrowable::with_chain(vec![{}], {})));", chain.iter().map(|c| format!("\"{c}\".to_string()")).collect::<Vec<_>>().join(", "), msg_s)
+            format!("return Err(Box::new(java_compat::JavaThrowable::{ctor}(vec![{}], {})));", chain.iter().map(|c| format!("\"{c}\".to_string()")).collect::<Vec<_>>().join(", "), msg_s)
         } else {
             // No `throws` clause: inside a try body propagate as Err so the
             // catch dispatch can handle it; otherwise report like an uncaught
@@ -1134,7 +1151,7 @@ impl<'a> Translator<'a> {
             if !chain.iter().any(|c| c == "java.lang.Throwable") { chain.push("java.lang.Throwable".into()); }
             if !chain.iter().any(|c| c == "java.lang.Object") { chain.push("java.lang.Object".into()); }
             let chain_s = chain.iter().map(|c| format!("\"{c}\".to_string()")).collect::<Vec<_>>().join(", ");
-            let throwable = format!("Box::new(java_compat::JavaThrowable::with_chain(vec![{chain_s}], {msg_s}))");
+            let throwable = format!("Box::new(java_compat::JavaThrowable::{ctor}(vec![{chain_s}], {msg_s}))");
             if ctx.in_try_closure {
                 format!("return Err({throwable});")
             } else {
@@ -1569,7 +1586,12 @@ impl<'a> Translator<'a> {
                 match promoted {
                     Some("f64") | Some("f32") => pe(&format!("({ls} + {rs})")),
                     Some(_) => pe(&format!("{ls}.wrapping_add({rs})")),
-                    None => pe(&format!("({ls_raw} + {rs_raw})")),
+                    None => {
+                        // Java string concat renders a null operand as "null".
+                        let l = if self.is_get_message_call(left) { format!("({ls_raw}).clone().unwrap_or_else(|| \"null\".to_string())") } else { ls_raw.clone() };
+                        let r = if self.is_get_message_call(right) { format!("({rs_raw}).clone().unwrap_or_else(|| \"null\".to_string())") } else { rs_raw.clone() };
+                        pe(&format!("({l} + {r})"))
+                    }
                 }
             }
             "-" => {
@@ -1615,7 +1637,14 @@ impl<'a> Translator<'a> {
                 else { pe(&format!("({ls_raw} as u32).wrapping_shr({rs_raw} as u32) as i32")) }
             }
             "==" => {
-                if lt.erasure() == JType::r#ref("java.lang.String") {
+                if (self.is_get_message_call(left) && Self::is_null_expr(right)) || (self.is_get_message_call(right) && Self::is_null_expr(left)) {
+                    let m = if self.is_get_message_call(left) { &ls_raw } else { &rs_raw };
+                    return pe(&format!("({m}).is_none()"));
+                } else if self.is_get_message_call(left) && rt.erasure() == JType::r#ref("java.lang.String") {
+                    pe(&format!("java_compat::nullable_string_equals(&({ls_raw}), &({rs_raw}))"))
+                } else if self.is_get_message_call(right) && lt.erasure() == JType::r#ref("java.lang.String") {
+                    pe(&format!("java_compat::nullable_string_equals(&({rs_raw}), &({ls_raw}))"))
+                } else if lt.erasure() == JType::r#ref("java.lang.String") {
                     pe(&format!("java_compat::string_equals(&({ls_raw}), &({rs_raw}))"))
                 } else if promoted.is_some() {
                     pe(&format!("({ls} == {rs})"))
@@ -1627,7 +1656,14 @@ impl<'a> Translator<'a> {
                 }
             }
             "!=" => {
-                if lt.erasure() == JType::r#ref("java.lang.String") {
+                if (self.is_get_message_call(left) && Self::is_null_expr(right)) || (self.is_get_message_call(right) && Self::is_null_expr(left)) {
+                    let m = if self.is_get_message_call(left) { &ls_raw } else { &rs_raw };
+                    return pe(&format!("({m}).is_some()"));
+                } else if self.is_get_message_call(left) && rt.erasure() == JType::r#ref("java.lang.String") {
+                    pe(&format!("!java_compat::nullable_string_equals(&({ls_raw}), &({rs_raw}))"))
+                } else if self.is_get_message_call(right) && lt.erasure() == JType::r#ref("java.lang.String") {
+                    pe(&format!("!java_compat::nullable_string_equals(&({rs_raw}), &({ls_raw}))"))
+                } else if lt.erasure() == JType::r#ref("java.lang.String") {
                     pe(&format!("!java_compat::string_equals(&({ls_raw}), &({rs_raw}))"))
                 } else if promoted.is_some() {
                     pe(&format!("({ls} != {rs})"))
@@ -1683,7 +1719,7 @@ impl<'a> Translator<'a> {
     }
     fn gen_new(&mut self, ty: &JType, args: &[IrExpr], ctor_target: &str, e: &IrExpr, ctx: &mut GenCtx) -> syn::Expr {
         let q = ty.erasure().type_name();
-        let arg_strs: Vec<String> = args.iter().map(|a| { let s = expr_str(&self.gen_expr(a, ctx)); let at = a.ty.clone(); self.value_clone_wrap(&s, &at) }).collect();
+        let arg_strs: Vec<String> = args.iter().map(|a| { let s = expr_str(&self.gen_expr(a, ctx)); let at = a.ty.clone(); let s = if self.is_get_message_call(a) { format!("({s}).clone().unwrap_or_default()") } else { s }; self.value_clone_wrap(&s, &at) }).collect();
         match q.as_str() {
             "java.util.ArrayList" => return pe("java_compat::JavaArrayList::new()"),
             "java.util.HashMap" => return pe("java_compat::JavaHashMap::new()"),
@@ -2015,6 +2051,25 @@ impl<'a> Translator<'a> {
         }
     }
 
+    /// True for builtin (non-user) `java.lang.Throwable` subtypes, whose
+    /// runtime values are `Box<JavaThrowable>` (catch variables, builtin
+    /// throw helpers) rather than generated structs.
+    fn is_builtin_throwable_q(&self, q: &str) -> bool {
+        (q == "java.lang.Throwable" || self.super_chain(q).iter().any(|s| s == "java.lang.Throwable"))
+            && self.find_ir_type(q).is_none()
+    }
+    /// `Throwable.getMessage()` call on a builtin throwable receiver.
+    /// Such calls lower to `Option<String>` (`None` = Java null message);
+    /// consumption sites render/coerce per Java string semantics.
+    fn is_get_message_call(&self, e: &IrExpr) -> bool {
+        if let IrExprKind::Call { receiver: Some(r), target, .. } = &e.kind {
+            let m = target.rsplit('#').next().unwrap_or(target).split('(').next().unwrap_or(target);
+            m == "getMessage" && self.is_builtin_throwable_q(&r.ty.erasure().type_name())
+        } else { false }
+    }
+    fn is_null_expr(e: &IrExpr) -> bool {
+        e.ty == JType::Null || matches!(&e.kind, IrExprKind::Lit(java_parser::Lit::Null))
+    }
     fn gen_call(&mut self, receiver: &Option<Box<IrExpr>>, target: &str, args: &[IrExpr], invocation: &str, e: &IrExpr, ctx: &mut GenCtx) -> syn::Expr {
         let recv_ty0 = receiver.as_ref().map(|r| r.ty.clone()).unwrap_or(JType::Error);
         let recv_ty = match receiver {
@@ -2026,6 +2081,18 @@ impl<'a> Translator<'a> {
             None => recv_ty0.clone(),
         };
         let method_name = target.rsplit('#').next().unwrap_or(target).split('(').next().unwrap_or(target).to_string();
+        // Throwable.getMessage() on a builtin throwable receiver yields
+        // Option<String> (None = Java null detail message).
+        if method_name == "getMessage" {
+            if let Some(r) = receiver {
+                if self.is_builtin_throwable_q(&r.ty.erasure().type_name()) {
+                    let recv_e = self.gen_expr(r, ctx);
+                    // Box<JavaThrowable> is Clone; clone so repeated uses of
+                    // the catch variable don't move out of it.
+                    return pe(&format!("{{ let __r = ({}).clone(); __r.getMessage() }}", expr_str(&recv_e)));
+                }
+            }
+        }
         // enum values()/valueOf() static calls and array length
         if let Some(r) = receiver {
             if method_name == "length" && matches!(r.ty, JType::Array(_)) {
@@ -2044,9 +2111,26 @@ impl<'a> Translator<'a> {
             }
         }
         let obj_ty = JType::r#ref("java.lang.Object");
+        let is_print_call = (method_name == "println" || method_name == "print")
+            && recv_ty.erasure().type_name() == "java.io.PrintStream";
+        // StringBuilder.append renders a null String operand as "null" at
+        // its dispatch site, like println; keep the Option raw until then.
+        let is_append_call = method_name == "append"
+            && recv_ty.erasure().type_name() == "java.lang.StringBuilder";
+        // String.valueOf((String) null) is "null" in Java; IR desugars
+        // string-concat operands through String.valueOf, handled at dispatch.
+        // (Static calls may have no receiver, so also key off the target owner.)
+        let is_valueof_call = method_name == "valueOf"
+            && (recv_ty.erasure().type_name() == "java.lang.String"
+                || target.split('#').next().map(|o| o == "java.lang.String").unwrap_or(false));
         let arg_strs: Vec<String> = args.iter().map(|a| {
             let s = expr_str(&self.gen_expr(a, ctx));
-            if method_name == "equals" { self.coerce_to(s, &a.ty, &obj_ty) } else { self.value_clone_wrap(&s, &a.ty) }
+            if method_name == "equals" { self.coerce_to(s, &a.ty, &obj_ty) }
+            // Value contexts (params/locals hold plain String in the current
+            // model): a null getMessage() reads as "" here; string contexts
+            // (concat/print) handle null as "null" at their own sites.
+            else if !is_print_call && !is_append_call && !is_valueof_call && self.is_get_message_call(a) { format!("({s}).clone().unwrap_or_default()") }
+            else { self.value_clone_wrap(&s, &a.ty) }
         }).collect();
         // StringBuilder append chain flattening (IR desugar of string +)
         if method_name == "append" {
@@ -2076,6 +2160,11 @@ impl<'a> Translator<'a> {
                 if owner_q.starts_with("java.") || owner_q.contains('.') && self.prog.types.contains_key(owner_q) {
                     let simple = sanitize_ty_name(owner_q.rsplit('.').next().unwrap_or(owner_q));
                     if owner_q == "java.lang.String" && method_name == "valueOf" {
+                        if let Some(a0) = args.get(0) {
+                            if self.is_get_message_call(a0) {
+                                return pe(&format!("({}).clone().unwrap_or_else(|| \"null\".to_string())", arg_strs[0]));
+                            }
+                        }
                         let at = args.get(0).map(|a| a.ty.clone()).unwrap_or(JType::Error);
                         return self.value_of_expr(&arg_strs[0], &at);
                     }
@@ -2142,7 +2231,10 @@ impl<'a> Translator<'a> {
         }
         let recv_e = self.gen_expr(recv, ctx);
         if is_dyn {
-            return pe(&format!("{{ let __r = {}; __r.{}({}) }}", expr_str(&recv_e), rust_method, arg_strs.join(", ")));
+            // Builtin throwable receivers are Box<JavaThrowable> (Clone):
+            // clone so repeated catch-variable uses don't move out of it.
+            let recv_s = if self.is_builtin_throwable_q(&recv_ty.erasure().type_name()) { format!("({}).clone()", expr_str(&recv_e)) } else { expr_str(&recv_e) };
+            return pe(&format!("{{ let __r = {}; __r.{}({}) }}", recv_s, rust_method, arg_strs.join(", ")));
         }
         pe(&format!("{{ let __r = {}; __r.java_{}({}) }}", expr_str(&recv_e), sanitize_ident(&method_name), arg_strs.join(", ")))
     }
@@ -2159,7 +2251,9 @@ impl<'a> Translator<'a> {
         let mut code = format!("{{ let mut __sb = {base_s};\n");
         for a in &all_args {
             let ae = self.gen_expr(a, ctx);
-            let ae_s = expr_str(&ae);
+            let ae_s_raw = expr_str(&ae);
+            // StringBuilder.append((String) null) appends the text "null".
+            let ae_s = if self.is_get_message_call(a) { format!("({ae_s_raw}).clone().unwrap_or_else(|| \"null\".to_string())") } else { ae_s_raw };
             let m = append_method_for(&a.ty);
             let arg_s = match m {
                 "append_str" | "append_obj" => if a.ty.erasure() == JType::r#ref("java.lang.String") || a.ty.erasure() == JType::r#ref("java.lang.Object") { format!("&({ae_s})") } else { self.obj_ref_str(&ae_s, &a.ty) },
@@ -2175,7 +2269,10 @@ impl<'a> Translator<'a> {
     }
     fn gen_compat_call(&mut self, map: CallMap, recv: &IrExpr, args: &[IrExpr], arg_strs: &[String], e: &IrExpr, ctx: &mut GenCtx) -> syn::Expr {
         let recv_e = self.gen_expr(recv, ctx);
-        let recv_s = expr_str(&recv_e);
+        let recv_s_raw = expr_str(&recv_e);
+        // Method call on a getMessage() result: dereferencing a null
+        // String is a Java NullPointerException.
+        let recv_s = if self.is_get_message_call(recv) { format!("java_compat::unwrap_ref({recv_s_raw})") } else { recv_s_raw };
         match map {
             CallMap::Print(is_println) => {
                 if args.is_empty() {
@@ -2183,7 +2280,10 @@ impl<'a> Translator<'a> {
                 }
                 let a = &args[0];
                 let helper = print_helper(&a.ty, is_println);
-                let arg_s = if helper.ends_with("_obj") {
+                let arg_s = if self.is_get_message_call(a) {
+                    // Java prints a null String as the text "null".
+                    format!("({}).as_deref().unwrap_or(\"null\")", arg_strs[0])
+                } else if helper.ends_with("_obj") {
                     self.obj_ref_str(&arg_strs[0], &a.ty)
                 } else if a.ty == JType::r#ref("java.lang.String") || (matches!(&a.ty, JType::Ref { qualified, .. } if qualified == "String")) {
                     format!("&({})", arg_strs[0])
@@ -2248,7 +2348,9 @@ impl<'a> Translator<'a> {
                     let at = args.get(0).map(|a| a.ty.clone()).unwrap_or(JType::Error);
                     let m = append_method_for(&at);
                     let barg = match m {
-                        "append_str" | "append_obj" => if at.erasure() == JType::r#ref("java.lang.String") || at.erasure() == JType::r#ref("java.lang.Object") { format!("&({})", arg_strs[0]) } else { self.obj_ref_str(&arg_strs[0], &at) },
+                        "append_str" | "append_obj" => if args.get(0).map(|a| self.is_get_message_call(a)).unwrap_or(false) {
+                            format!("&(({}) .clone().unwrap_or_else(|| \"null\".to_string()))", arg_strs[0])
+                        } else if at.erasure() == JType::r#ref("java.lang.String") || at.erasure() == JType::r#ref("java.lang.Object") { format!("&({})", arg_strs[0]) } else { self.obj_ref_str(&arg_strs[0], &at) },
                         "append_builder" => format!("&({})", arg_strs[0]),
                         "append_char_array" => format!("&({}).v", arg_strs[0]),
                         _ => arg_strs[0].clone(),

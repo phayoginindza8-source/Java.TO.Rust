@@ -301,8 +301,16 @@ pub fn builtin_catalog() -> HashMap<String, TypeInfo> {
     compi.methods = vec![msig(comp, "compareTo", prim("int"), &[refr(obj)])];
     add(compi, &mut m);
     // exception hierarchy (subset)
+    let throwable_q = "java.lang.Throwable";
+    let mut throwable = TypeInfo::empty(throwable_q, TypeKind::Class, true);
+    throwable.extends = Some(refr(obj));
+    throwable.methods = vec![
+        msig(throwable_q, "toString", refr(s), &[]),
+        msig(throwable_q, "getMessage", refr(s), &[]),
+    ];
+    add(throwable, &mut m);
     let excs = [
-        ("java.lang.Throwable", "java.lang.Object"), ("java.lang.Exception", "java.lang.Throwable"),
+        ("java.lang.Exception", "java.lang.Throwable"),
         ("java.lang.RuntimeException", "java.lang.Exception"), ("java.lang.Error", "java.lang.Throwable"),
         ("java.lang.ArithmeticException", "java.lang.RuntimeException"),
         ("java.lang.NullPointerException", "java.lang.RuntimeException"),
@@ -315,14 +323,13 @@ pub fn builtin_catalog() -> HashMap<String, TypeInfo> {
         ("java.lang.NoSuchElementException", "java.lang.RuntimeException"),
         ("java.lang.UnsupportedOperationException", "java.lang.RuntimeException"),
         ("java.io.IOException", "java.lang.Exception"),
-        ("java.langInterruptedException", "java.lang.Exception"),
+        ("java.lang.InterruptedException", "java.lang.Exception"),
         ("java.lang.ExceptionInInitializerError", "java.lang.LinkageError"),
         ("java.lang.LinkageError", "java.lang.Error"),
     ];
     for (q, parent) in excs {
         let mut ei = TypeInfo::empty(q, TypeKind::Class, true);
         ei.extends = Some(refr(parent));
-        ei.methods = vec![msig(q, "toString", refr(s), &[])];
         add(ei, &mut m);
     }
     m
@@ -1384,4 +1391,98 @@ fn score_call_in(prog: &ResolvedProgram, cand: &MethodSig, arg_tys: &[JType], re
         else { return None; }
     }
     Some(score)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inherited_methods(prog: &mut ResolvedProgram, qualified: &str) -> Vec<MethodSig> {
+        let mut diags: Vec<Diagnostic> = Vec::new();
+        let checker = Checker { prog, diags: &mut diags };
+        checker.all_methods(qualified)
+    }
+
+    fn catalog_prog() -> ResolvedProgram {
+        ResolvedProgram { types: builtin_catalog(), expr_types: HashMap::new(), call_targets: HashMap::new(), catch_scopes: vec![] }
+    }
+
+    fn named<'a>(methods: &'a [MethodSig], name: &str) -> Vec<&'a MethodSig> {
+        methods.iter().filter(|m| m.name == name).collect()
+    }
+
+    #[test]
+    fn throwable_inherited_to_string_and_get_message() {
+        // Throwable declares toString()/getMessage(); every builtin
+        // exception subclass inherits exactly one of each (owner =
+        // Throwable), shadowing Object.toString.
+        let mut prog = catalog_prog();
+        for q in ["java.lang.Throwable", "java.lang.Exception", "java.lang.RuntimeException",
+                  "java.lang.IllegalStateException", "java.lang.InterruptedException",
+                  "java.lang.LinkageError", "java.lang.ExceptionInInitializerError"] {
+            let ms = inherited_methods(&mut prog, q);
+            let ts = named(&ms, "toString");
+            assert_eq!(ts.len(), 1, "{q}: expected exactly one inherited toString, got {:?}", ts.iter().map(|m| &m.owner).collect::<Vec<_>>());
+            assert_eq!(ts[0].owner, "java.lang.Throwable", "{q}: toString owner");
+            assert_eq!(ts[0].ret, refr("java.lang.String"), "{q}: toString return");
+            let gm = named(&ms, "getMessage");
+            assert_eq!(gm.len(), 1, "{q}: expected exactly one inherited getMessage");
+            assert_eq!(gm[0].owner, "java.lang.Throwable", "{q}: getMessage owner");
+            assert_eq!(gm[0].ret, refr("java.lang.String"), "{q}: getMessage return");
+        }
+    }
+
+    #[test]
+    fn throwable_subclass_override_wins() {
+        // A user subclass override shadows Throwable's declaration (exactly
+        // one sig survives); the non-overridden sibling still inherits.
+        let mut prog = catalog_prog();
+        let s = "java.lang.String";
+
+        let mut a = TypeInfo::empty("com.example.MyEx", TypeKind::Class, false);
+        a.extends = Some(refr("java.lang.Exception"));
+        a.methods = vec![msig("com.example.MyEx", "toString", refr(s), &[])];
+        prog.types.insert(a.qualified.clone(), a);
+
+        let mut b = TypeInfo::empty("com.example.MyOther", TypeKind::Class, false);
+        b.extends = Some(refr("java.lang.RuntimeException"));
+        b.methods = vec![msig("com.example.MyOther", "getMessage", refr(s), &[])];
+        prog.types.insert(b.qualified.clone(), b);
+
+        let ma = inherited_methods(&mut prog, "com.example.MyEx");
+        let ta = named(&ma, "toString");
+        assert_eq!(ta.len(), 1);
+        assert_eq!(ta[0].owner, "com.example.MyEx", "own toString must shadow Throwable's");
+        let ga = named(&ma, "getMessage");
+        assert_eq!(ga.len(), 1);
+        assert_eq!(ga[0].owner, "java.lang.Throwable", "getMessage still inherited");
+
+        let mb = inherited_methods(&mut prog, "com.example.MyOther");
+        let gb = named(&mb, "getMessage");
+        assert_eq!(gb.len(), 1);
+        assert_eq!(gb[0].owner, "com.example.MyOther", "own getMessage must shadow Throwable's");
+        let tb = named(&mb, "toString");
+        assert_eq!(tb.len(), 1);
+        assert_eq!(tb[0].owner, "java.lang.Throwable", "toString still inherited");
+    }
+
+    #[test]
+    fn exception_catalog_spelling_and_hierarchy() {
+        let prog = catalog_prog();
+        assert!(prog.types.contains_key("java.lang.InterruptedException"), "correct InterruptedException spelling must be catalogued");
+        assert!(!prog.types.contains_key("java.langInterruptedException"), "misspelled key must not exist");
+
+        let parent = |q: &str| -> String {
+            match &prog.types.get(q).unwrap_or_else(|| panic!("{q} missing from catalog")).extends {
+                Some(JType::Ref { qualified, .. }) => qualified.clone(),
+                other => panic!("{q}: expected Ref parent, got {other:?}"),
+            }
+        };
+        assert_eq!(parent("java.lang.Throwable"), "java.lang.Object");
+        assert_eq!(parent("java.lang.Exception"), "java.lang.Throwable");
+        assert_eq!(parent("java.lang.Error"), "java.lang.Throwable");
+        assert_eq!(parent("java.lang.InterruptedException"), "java.lang.Exception");
+        assert_eq!(parent("java.lang.LinkageError"), "java.lang.Error");
+        assert_eq!(parent("java.lang.ExceptionInInitializerError"), "java.lang.LinkageError");
+    }
 }

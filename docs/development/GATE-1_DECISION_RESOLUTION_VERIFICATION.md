@@ -1,7 +1,7 @@
 ﻿# GATE-1_DECISION_RESOLUTION_VERIFICATION
 
 Scope: read-only verification. No existing file modified. This report is the only file written.
-Project root: C:\Users\Cthe PC\Documents\ChatGPT\Java.TO.Rust
+Project root: repository root (Java.TO.Rust)
 Verified at: 2026-12-20 (session)
 
 ## 1. Inputs verified (SHA-256)

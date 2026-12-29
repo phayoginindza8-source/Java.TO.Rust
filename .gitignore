@@ -15,3 +15,19 @@ spikes/diff_stderr.txt
 build.log
 *.log
 .spikes/
+
+# Generated translation output
+/translated-output/
+
+# Generated spike output and logs
+/spikes/binary_out/
+/spikes/det1/
+/spikes/det2/
+/spikes/identity_out/
+/spikes/trycrossing_out/
+/spikes/unbounded_out/
+/spikes/maven_out/
+/spikes/*.txt
+
+# Local build and diagnostic logs
+/*.log

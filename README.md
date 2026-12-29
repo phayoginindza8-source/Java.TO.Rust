@@ -1,58 +1,96 @@
 # Java.TO.Rust
 
-A Java-to-Rust transpiler for the frozen v1 subset (catalog L-01…L-11 /
-S-01…S-08). It parses Java 21 sources, resolves them semantically,
-lowers to a typed IR, and emits a Cargo project whose runtime behaviour
-matches the Java originals on the frozen corpus.
+A Java-to-Rust transpiler written in Rust. It parses supported Java source
+code, performs semantic analysis, lowers it into an intermediate
+representation, and generates Rust projects. It targets the frozen v1
+subset (catalog L-01…L-11 / S-01…S-08 in
+`docs/specifications/acceptance-criteria.md`); unsupported constructs
+produce diagnostics rather than silent miscompilation.
 
-## Status
+## Project Status
 
-v1.0 candidate. Gate 1 frozen corpus (135 cases) verifies end-to-end:
+**Work in Progress (WIP) — experimental, not production-ready.** Do not
+rely on it for complete Java compatibility.
 
-- 120 positive-tier cases (basic/classes/collections): translate clean,
-  generated Rust builds, stdout matches `java` execution exactly.
-- 15 advanced-tier cases: diagnosed (never silently passed).
-- 4 golden examples in `examples/` (java → expected_rust pairs).
+The project has completed substantial v1 development, including a frozen
+test corpus, differential verification, runtime compatibility work, and
+multiple architecture decisions. However, important limitations remain:
 
-## Pipeline
+- Java exception propagation is incomplete (R4): exceptions thrown
+  through called methods are not reliably caught by callers, and several
+  `finally` paths are broken. The exception differential suite
+  (`crates/cli/tests/exceptions_differential.rs`) currently reports
+  **6 passed, 12 failed out of 18**; the 12 failures are this outstanding
+  propagation/`finally` limitation.
+- The `UnboundedLoop` translation case remains unresolved. Latest
+  recorded corpus results: 120 successful positive-tier cases and this
+  1 known failure (`run_corpus`: ok=120 fail=1; differential:
+  pass=120 fail=1).
+- User-defined throwable types do not yet receive the full inherited
+  `Throwable` behaviour (`getMessage()`/`toString()`) that builtin
+  exception types get; nullable `String` values are modelled only at
+  direct `getMessage()` use sites (concatenation, printing, null
+  comparisons) — assigning a null message to a `String` variable reads
+  as an empty string.
+- Some Java runtime behaviours and language constructs are not fully
+  supported; see `docs/STATUS.md` for the current known gaps.
 
-`jtr_model → java_parser → semantic → java_ir → compatibility →
-translator → rust_codegen → verifier`, with `cli` as composition root.
-`java_compat` is a real workspace crate vendored into every generated
-project (single-file runtime: collections, strings with UTF-16 view
-semantics, math, `Random`, throwables, printing).
+Historical Gate 1 results include 120 successful positive-tier corpus
+cases, 15 advanced diagnostic cases, and 4 golden examples. These are
+historical evidence, not a guarantee that the current working tree
+passes every test.
 
-Memory model (OD-02 selected under the DEC-01 lexicographic rubric):
-concrete objects are `Rc<Struct>` with per-field `RefCell`s; supertype
-values are `Rc<dyn Trait>`. See
-`docs/development/gate-1-od02-spike-report.md`.
+## Build and Usage
 
-## Usage
+Prerequisites: a Rust toolchain (`cargo`) and, for differential/corpus
+checks, a JDK (`javac`/`java`) on `PATH`.
 
 ```sh
 cargo build --release -p cli
-java-to-rust <INPUT_DIR_OR_FILE> -o <OUTPUT_DIR> [--verify] [--verify-differential] [--strict] [--force]
+java-to-rust <INPUT_DIR_OR_FILE> -o <OUTPUT_DIR> [--verify] [--verify-differential] [--strict] [--force] [--java-assertions]
 ```
 
 - Exit codes: 0 success · 1 diagnostics · 2 strict-unsupported ·
   3 usage/IO · 4 verification failure.
-- Generated projects are detached (`[workspace]`), edition 2021,
-  depend only on the vendored `java_compat`.
-- Unsupported constructs (lambdas, records, anonymous/inner classes,
-  JPMS, `? super`, switch patterns, `finalize`, streams, reflection,
-  incomplete imports, …) produce precise `JTR-E0xxx` diagnostics —
-  never silent miscompilation.
+- Generated projects are detached (`[workspace]`), edition 2021, and
+  depend only on the vendored `java_compat` runtime, which is emitted
+  with its MIT license notice (`java_compat/LICENSE`).
+
+## Tests
+
+```sh
+cargo test --workspace --lib
+cargo test -p cli --test exceptions_differential
+```
+
+The exception differential suite is currently expected to report
+**6 passed, 12 failed** (see limitations above); the failures are known
+and tracked, not hidden. Corpus and spike harnesses live in `spikes/`
+(PowerShell, Windows) and `tests/` (frozen corpus with
+`corpus-manifest.json`); see `docs/STATUS.md` and
+`docs/development/gate-1-exit-package.md` for recorded evidence.
 
 ## Layout
 
-- `crates/` — the eight pipeline crates + `cli` + `java_compat`.
-- `tests/` — frozen corpus + `corpus-manifest.json` (SHA-256 pinned).
+- `crates/` — the pipeline crates (`jtr_model`, `java_parser`,
+  `semantic`, `java_ir`, `compatibility`, `translator`, `rust_codegen`,
+  `verifier`), composed by `cli`, plus the vendored `java_compat`
+  runtime crate.
+- `tests/` — frozen corpus + `corpus-manifest.json`.
 - `examples/` — golden Java/Rust pairs.
 - `spikes/` — Gate 1 spike prototypes and sweep harnesses.
-- `docs/` — specifications, Gate 0/1 records, decisions.
+- `docs/` — specifications, architecture/Gate records, decisions, and
+  the v2 draft plan (`docs/V2-PLAN.md`).
 
-## Verification
+## License
 
-See `docs/development/gate-1-exit-package.md` for the Gate 1 exit
-evidence (corpus freeze, spike reports, decision consistency, hash
-integrity).
+MIT — see [LICENSE](LICENSE) (`Java.TO.Rust contributors`). The
+`java_compat` runtime copied into generated projects carries the same
+MIT notice.
+
+## Contributing
+
+Contributions, bug reports, and technical feedback are welcome. When
+reporting a bug, please include the minimal Java source that reproduces
+it, the exact CLI command you ran, and the expected vs. actual
+stdout/exit code.
